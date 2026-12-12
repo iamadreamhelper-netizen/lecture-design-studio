@@ -25,9 +25,23 @@ npm start          # 또는 node server/server.js
 | 환경 변수 | 기본값 | 뜻 |
 |---|---|---|
 | `PORT` | 8787 | 서버 포트 |
-| `HOST` | 127.0.0.1 | 외부 접속을 받으려면 `0.0.0.0` |
+| `HOST` | 127.0.0.1 (`PORT`를 정하면 0.0.0.0) | 접속을 받을 주소 |
 | `DATA_DIR` | `./data` | 저장 폴더 |
 | `ALLOW_ORIGIN` | Pages 주소, localhost | 서버를 부를 수 있는 화면 주소(쉼표 구분) |
+| `ACCESS_CODE` | 없음 | 정하면 저장·조회에 이 코드가 필요 (인터넷 배포 시 필수) |
+| `STORAGE` | local | `github`이면 저장소 `data/`에 커밋 |
+| `GITHUB_TOKEN`, `GITHUB_REPO`, `GITHUB_BRANCH` | – , – , main | `STORAGE=github`일 때 사용 |
+
+### 인터넷에 올리기 (Render 무료)
+무료 서버는 재시작하면 디스크가 지워지므로, 인터넷 서버는 저장 내용을 **이 저장소의 `data/` 폴더에 커밋**합니다 (`STORAGE=github`).
+
+1. GitHub에서 [Fine-grained token](https://github.com/settings/personal-access-tokens/new)을 만듭니다. Repository access는 이 저장소 하나, 권한은 **Contents: Read and write**만 줍니다.
+2. [Render 블루프린트 배포](https://render.com/deploy?repo=https://github.com/iamadreamhelper-netizen/lecture-design-studio)를 열고 GitHub 계정을 연결합니다. 저장소의 `render.yaml`이 설정을 채웁니다.
+3. 입력 칸 두 개를 채웁니다. `GITHUB_TOKEN`: 1번 토큰, `ACCESS_CODE`: 동료와 나눌 접근 코드 (8자 이상 권장).
+4. 배포가 끝나면 `https://<서비스이름>.onrender.com` 에서 화면과 저장이 함께 동작합니다. 처음 저장할 때 접근 코드를 물어봅니다.
+5. GitHub Pages 화면에서 쓰려면 `https://iamadreamhelper-netizen.github.io/lecture-design-studio/?api=https://<서비스이름>.onrender.com` 으로 한 번 엽니다.
+
+참고: Render 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분 가까이 걸릴 수 있습니다. 서버가 저장소에 직접 커밋하므로, 내 컴퓨터에서 작업할 때는 먼저 `git pull` 하세요.
 
 ### 서버 API
 | 요청 | 내용 |
@@ -40,7 +54,7 @@ npm start          # 또는 node server/server.js
 
 ## 현재 한계 (시안)
 - 자료 목록·키워드·제안 문장은 예시 데이터입니다. 실제 검색(OpenAlex, KCI)과 Claude 연결은 구현 단계에서 붙입니다.
-- 서버에는 아직 로그인이 없습니다. 인터넷에 공개하기 전에 접근 제한이 필요합니다.
+- 접근 제한은 공유 접근 코드 하나입니다. 사용자별 로그인은 아직 없습니다.
 - PPT 내보내기는 구현 단계(pptxgenjs)에서 연결합니다.
 - HWPX는 최소 골격으로 만들며, 한글 프로그램에서의 열림 확인이 필요합니다.
 
