@@ -26,7 +26,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
   <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; background: #FFFFFF; border-bottom: 1px solid #E4E4DF">
     <div style="display: flex; align-items: baseline; gap: 12px">
       <h1 style="margin: 0; font-size: 20px; font-weight: 700">강의설계 스튜디오</h1>
-      <span style="font-size: 14px; color: #5C5C57">강의: 디지털 리터러시 교육 (예시)</span>
+      <span style="font-size: 14px; color: #5C5C57">강의: ${v.topicName}</span>
     </div>
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
       <span title=${v.serverTitle} style=${v.serverPill}>${v.serverLabel}</span>
@@ -58,7 +58,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
     ${v.showQ ? html`
       <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; margin-bottom: 24px; padding: 14px 18px; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 12px">
         <span style="font-size: 13px; font-weight: 700; color: #8A4B0F">핵심 질문·배경</span>
-        <span style="flex: 1 1 400px; font-size: 15px">학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까?</span>
+        <span style="flex: 1 1 400px; font-size: 15px">${v.qShort}</span>
         <button onClick=${v.go0} style="height: 36px; padding: 0 12px; font-size: 13px; background: #FFFFFF; border: 1px solid #F0D9B5; border-radius: 8px">질문 고치기</button>
       </div>
     ` : null}
@@ -74,19 +74,20 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
             <div style="display: flex; flex-direction: column; gap: 6px">
               <label for="q" style="font-size: 13px; font-weight: 500">핵심 질문이나 배경</label>
               <span style="font-size: 13px; color: #5C5C57">이 강의로 풀고 싶은 질문, 또는 그런 고민이 생긴 상황을 자유롭게 적어주세요.</span>
-              <textarea id="q" rows="5" defaultValue="학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다." style="padding: 10px 12px; font-size: 15px; line-height: 1.6; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
+              <textarea id="q" rows="5" value=${v.q} onInput=${v.onQ} style="padding: 10px 12px; font-size: 15px; line-height: 1.6; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
             </div>
             <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
               <div style="display: flex; flex-direction: column; gap: 6px">
                 <label for="who" style="font-size: 13px; font-weight: 500">대상 학습자</label>
-                <input id="who" defaultValue="중학교 2학년" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+                <input id="who" value=${v.who} onInput=${v.onWho} style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
               </div>
               <div style="display: flex; flex-direction: column; gap: 6px">
                 <label for="goal" style="font-size: 13px; font-weight: 500">강의 후 기대하는 변화</label>
-                <input id="goal" defaultValue="출처를 확인하고 교차 검증한 뒤 인용한다" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+                <input id="goal" value=${v.goal} onInput=${v.onGoal} style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
               </div>
             </div>
-            <button style="align-self: flex-start; height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">Claude에게 주제 제안 받기</button>
+            <button onClick=${v.suggest} style="align-self: flex-start; height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">${v.suggestLabel}</button>
+            ${v.suggNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.suggNotice}</p>` : null}
           </div>
         </div>
         <aside style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
@@ -97,12 +98,10 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
           `)}
           <div style="font-size: 13px; font-weight: 500; color: #5C5C57; margin-top: 4px">찾아볼 이론 방향</div>
           <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8">
-            <li>정보 평가와 출처 검증 모형</li>
-            <li>비판적 사고 교육 이론</li>
-            <li>디지털 시민성</li>
+            ${v.theories.map((t) => html`<li>${t}</li>`)}
           </ul>
           <div style="font-size: 13px; font-weight: 500; color: #5C5C57; margin-top: 4px">검색어 (국내 / 국외)</div>
-          <p style="margin: 0; font-size: 14px; line-height: 1.7">디지털 리터러시 / digital literacy<br />허위정보 판별 / misinformation literacy<br />수평적 읽기 / lateral reading</p>
+          <p style="margin: 0; font-size: 14px; line-height: 1.7">${v.terms.map((t) => html`${t}<br />`)}</p>
           <button onClick=${v.go1} style="height: 44px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">이 주제로 이론 자료 찾기</button>
         </aside>
       </section>
@@ -117,7 +116,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
         <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
           <div style="display: flex; flex-direction: column; gap: 6px; flex: 3 1 280px">
             <label for="topic" style="font-size: 13px; font-weight: 500">강의주제</label>
-            <input id="topic" value="디지털 리터러시 교육" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+            <input id="topic" value=${v.topicName} readOnly style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px">
             <label for="period" style="font-size: 13px; font-weight: 500">기간</label>
@@ -134,8 +133,9 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
               <option>1 : 2</option>
             </select>
           </div>
-          <button style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">자료 찾기</button>
+          <button onClick=${v.findSources} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">자료 찾기</button>
         </div>
+        ${v.srcNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.srcNotice}</p>` : null}
         <div style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; overflow-x: auto">
           <table style="width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px">
             <thead>
@@ -271,7 +271,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
         </div>
         ${v.mapNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.mapNotice}</p>` : null}
         <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px">
-          <button style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">Claude에게 묶음 제안 받기</button>
+          <button onClick=${v.askGroups} style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">Claude에게 묶음 제안 받기</button>
           <button onClick=${v.saveMapServer} style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">지도 서버에 저장</button>
           <button onClick=${v.go4} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">소주제로 PT 만들기</button>
         </div>
@@ -434,6 +434,32 @@ async function api(path, opts = {}, retried = false) {
   return j;
 }
 const postJson = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// 주제 제안 규칙 (서버에 Claude API가 연결되기 전까지 쓰는 예시 엔진)
+const SUGGEST_RULES = [
+  { re: /SNS|가짜\s*뉴스|허위|정보|유튜브|미디어/, topics: ['디지털 리터러시 교육', '허위정보 판별 교육'], theories: ['정보 평가와 출처 검증 모형', '미디어 리터러시 이론'], terms: ['디지털 리터러시 / digital literacy', '허위정보 판별 / misinformation literacy', '수평적 읽기 / lateral reading'] },
+  { re: /AI|인공지능|생성형|챗\s*GPT|ChatGPT/i, topics: ['AI 리터러시 교육'], theories: ['AI 리터러시 프레임워크'], terms: ['AI 리터러시 / AI literacy', '생성형 AI 교육 / generative AI in education'] },
+  { re: /판단|비판|근거|논리/, topics: ['비판적 사고 교육'], theories: ['비판적 사고 교육 이론'], terms: ['비판적 사고 / critical thinking'] },
+  { re: /인용|출처|표절|저작권/, topics: ['정보 윤리와 인용 교육'], theories: ['학문적 정직성과 인용 교육'], terms: ['인용 교육 / citation literacy', '표절 예방 / plagiarism prevention'] },
+  { re: /모둠|협력|협동|토론|팀/, topics: ['협력학습 수업 설계'], theories: ['협동학습 이론'], terms: ['협동학습 / cooperative learning'] },
+  { re: /동기|흥미|참여|집중|지루/, topics: ['학습 동기 높이는 수업 설계'], theories: ['ARCS 동기 설계 모형', '자기결정성 이론'], terms: ['학습동기 / learning motivation', '학습 참여 / student engagement'] },
+  { re: /읽기|문해|독서|글쓰기|어휘/, topics: ['문해력 교육'], theories: ['독해 전략 교수 이론'], terms: ['문해력 / reading literacy', '독해 전략 / reading comprehension strategies'] },
+  { re: /탐구|실험|과학|수학|문제\s*해결/, topics: ['탐구 기반 수업'], theories: ['탐구학습 이론'], terms: ['탐구학습 / inquiry-based learning', '문제해결 / problem solving'] },
+  { re: /환경|기후|생태|탄소/, topics: ['기후변화 교육'], theories: ['환경교육 이론'], terms: ['기후변화 교육 / climate change education'] },
+  { re: /진로|직업|꿈|미래/, topics: ['진로 탐색 교육'], theories: ['진로발달 이론'], terms: ['진로교육 / career education'] },
+  { re: /감정|정서|관계|갈등|폭력|친구/, topics: ['사회정서학습(SEL)'], theories: ['사회정서학습 이론'], terms: ['사회정서학습 / social emotional learning'] },
+  { re: /평가|피드백|성적|수행/, topics: ['형성평가와 피드백 설계'], theories: ['형성평가 이론'], terms: ['형성평가 / formative assessment', '피드백 / feedback in learning'] },
+];
+function makeSuggestions(q, who, goal) {
+  const topics = [], theories = [], terms = [];
+  const add = (arr, xs) => xs.forEach((x) => { if (!arr.includes(x)) arr.push(x); });
+  // 질문에 나온 낱말을 먼저, 기대하는 변화에 나온 낱말을 그다음으로 반영
+  [q, goal].forEach((t) => SUGGEST_RULES.forEach((r) => { if (r.re.test(t || '')) { add(topics, r.topics); add(theories, r.theories); add(terms, r.terms); } }));
+  const w = (who || '').trim();
+  add(topics, [(w ? w + ' 대상 ' : '') + '문제 해결 수업', '프로젝트 기반 학습(PBL)', '질문 중심 수업 설계']);
+  add(theories, ['구성주의 학습 이론', '백워드 설계(이해중심 교육과정)', '문제중심학습 이론']);
+  add(terms, ['수업 설계 / instructional design', '프로젝트 기반 학습 / project-based learning', '백워드 설계 / backward design']);
+  return { topics: topics.slice(0, 3), theories: theories.slice(0, 3), terms: terms.slice(0, 3) };
+}
 const SCREEN_NAMES = ['① 질문·배경', '② 주제·자료', '③ 키워드', '④ 매핑', '⑤ PT 제작'];
 
 class Component extends DCLogic {
@@ -443,7 +469,7 @@ class Component extends DCLogic {
   }
   constructor(props) {
     super(props);
-    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
+    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', srcNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
       { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
       { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
       { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
@@ -702,7 +728,7 @@ class Component extends DCLogic {
       hasNotice: !!this.state.notice, notice: this.state.notice,
       mapNodes, mapLines, zoomBoxStyle, zoomMapStyle, zoomPct: Math.round(zoom * 100), setMapBox: this.setMapBox,
       zoomIn: () => this.setState({ zoom: clampZoom(this.state.zoom * 1.1) }), zoomOut: () => this.setState({ zoom: clampZoom(this.state.zoom * 0.9) }), zoomReset: () => this.setState({ zoom: 1 }), selLabel: selNode.label, ndraft: this.state.ndraft, onNDraft, onNEnter, addChild,
-      topics: ['디지털 리터러시 교육', '허위정보 판별 교육', '비판적 사고 교육'].map((name, i) => ({
+      topics: this.sugg().topics.map((name, i) => ({
         name, on: this.state.topic === i ? 'true' : 'false',
         pick: () => this.setState({ topic: i }),
         style: 'text-align: left; min-height: 44px; padding: 10px 14px; font-size: 15px; border-radius: 8px; color: #1A1A1A; ' + (this.state.topic === i ? 'background: #E6EEFC; border: 2px solid #1D4ED8; font-weight: 700' : 'background: #FFFFFF; border: 1px solid #CFCFC8')
@@ -713,6 +739,9 @@ class Component extends DCLogic {
       go2: go(2), go3: go(3), go4: go(4),
       ...this.serverVals()
     };
+  }
+  sugg() {
+    return this.state.sugg || (this._s0 = this._s0 || makeSuggestions(this.state.q, this.state.who, this.state.goal));
   }
   serverVals() {
     const st = this.state.server;
@@ -745,7 +774,23 @@ class Component extends DCLogic {
         .then((r) => this.setState({ mapNotice: '매핑 지도를 서버 data 폴더에 저장했습니다. (' + r.id + ')' }), fail('mapNotice')),
       saveDeckServer: () => postJson('/api/materials', { kind: 'deck', title: (this.state.deck[0] || {}).heading || 'PT', content: { slides: this.state.deck } })
         .then((r) => this.setState({ notice: 'PT 슬라이드를 서버 data 폴더에 저장했습니다. (' + r.id + ')' }), fail('notice')),
-      mapNotice: this.state.mapNotice
+      mapNotice: this.state.mapNotice,
+      q: this.state.q, who: this.state.who, goal: this.state.goal,
+      onQ: (e) => this.setState({ q: e.target.value }), onWho: (e) => this.setState({ who: e.target.value }), onGoal: (e) => this.setState({ goal: e.target.value }),
+      qShort: (() => { const t = this.state.q.trim() || '(질문을 적어주세요)'; return t.length > 90 ? t.slice(0, 90) + '…' : t; })(),
+      topicName: this.sugg().topics[this.state.topic] || this.sugg().topics[0],
+      theories: this.sugg().theories, terms: this.sugg().terms,
+      suggestLabel: this.state.suggBusy ? '제안 만드는 중…' : 'Claude에게 주제 제안 받기',
+      suggNotice: this.state.suggNotice,
+      suggest: () => {
+        if (!this.state.q.trim()) { this.setState({ suggNotice: '핵심 질문이나 배경을 먼저 적어주세요.' }); return; }
+        this.setState({ suggBusy: true, suggNotice: '' });
+        setTimeout(() => this.setState({ suggBusy: false, topic: 0, sugg: makeSuggestions(this.state.q, this.state.who, this.state.goal),
+          suggNotice: '적은 질문의 낱말로 오른쪽 제안을 새로 만들었습니다. 지금은 브라우저 안 규칙으로 만든 예시이며, 실제 Claude 제안은 서버에 Claude API 키를 연결한 뒤 동작합니다.' }), 400);
+      },
+      srcNotice: this.state.srcNotice,
+      findSources: () => this.setState({ srcNotice: '아래 목록은 예시입니다. 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 검색어: ' + this.sugg().terms.join(', ') }),
+      askGroups: () => this.setState({ mapNotice: '묶음 제안은 서버에 Claude API 키를 연결한 뒤 동작합니다. 지금은 노드를 선택하고 하위 노드를 직접 추가해 묶어 주세요.' })
     };
   }
 }
