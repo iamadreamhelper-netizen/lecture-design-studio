@@ -1,0 +1,9 @@
+{
+  "name": "lecture-design-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "강의설계 스튜디오: 화면 시안과 저장 서버",
+  "scripts": { "start": "node server/server.js" },
+  "engines": { "node": ">=18" }
+}

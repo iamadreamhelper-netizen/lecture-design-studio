@@ -28,12 +28,30 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
       <h1 style="margin: 0; font-size: 20px; font-weight: 700">강의설계 스튜디오</h1>
       <span style="font-size: 14px; color: #5C5C57">강의: 디지털 리터러시 교육 (예시)</span>
     </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+      <span title=${v.serverTitle} style=${v.serverPill}>${v.serverLabel}</span>
+      <button onClick=${v.toggleFb} style="height: 40px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 999px">의견 보내기</button>
+    </div>
     <nav aria-label="설계 단계" style="display: flex; flex-wrap: wrap; gap: 8px">
       ${(v.steps||[]).map((s) => html`
         <button onClick=${s.go} style=${s.style}>${s.label}</button>
       `)}
     </nav>
   </header>
+  ${v.fbOpen ? html`
+    <div role="dialog" aria-label="의견 보내기" style="position: fixed; right: 24px; bottom: 24px; z-index: 50; width: min(380px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12)">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><strong style="font-size: 16px">의견 보내기</strong><span style="font-size: 12px; color: #5C5C57">현재 화면: ${v.screenName}</span></div>
+      <label for="fbName" style="font-size: 13px; font-weight: 500">이름 (선택)</label>
+      <input id="fbName" value=${v.fbName} onInput=${v.onFbName} style="height: 40px; padding: 0 10px; font-size: 14px; border: 1px solid #CFCFC8; border-radius: 8px" />
+      <label for="fbText" style="font-size: 13px; font-weight: 500">의견</label>
+      <textarea id="fbText" rows="5" value=${v.fbText} onInput=${v.onFbText} placeholder="좋은 점, 불편한 점, 바라는 기능을 적어주세요" style="padding: 8px 10px; font-size: 14px; line-height: 1.6; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
+      <div style="display: flex; gap: 8px; justify-content: flex-end">
+        <button onClick=${v.toggleFb} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">닫기</button>
+        <button onClick=${v.sendFb} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">보내기</button>
+      </div>
+      ${v.fbNotice ? html`<p role="status" style="margin: 0; font-size: 13px; color: #8A4B0F">${v.fbNotice}</p>` : null}
+    </div>
+  ` : null}
 
   <main style="max-width: 1200px; margin: 0 auto; padding: 32px">
 
@@ -189,6 +207,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
               <div style="display: flex; flex-wrap: wrap; gap: 12px">
                 <button onClick=${v.makeScript} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">확정 키워드로 다시 만들기</button>
                 <button onClick=${v.saveHwpx} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">HWPX(한글)로 저장</button>
+                <button onClick=${v.saveScriptServer} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">서버에 저장</button>
                 <button onClick=${v.closeScript} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">닫기</button>
               </div>
               ${v.hasScriptNotice ? html`
@@ -250,8 +269,10 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
           <div style="font-size: 13px; font-weight: 700; color: #8A4B0F">질문에 대한 해결책 흐름</div>
           <div style="font-size: 15px; line-height: 1.7">소주제 1에서 정보를 판단하는 기준을 배우고, 소주제 2에서 그 기준을 SNS와 AI 답변에 적용하며, 소주제 3에서 출처를 밝혀 인용하는 습관으로 마무리합니다.</div>
         </div>
+        ${v.mapNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.mapNotice}</p>` : null}
         <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px">
           <button style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">Claude에게 묶음 제안 받기</button>
+          <button onClick=${v.saveMapServer} style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">지도 서버에 저장</button>
           <button onClick=${v.go4} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">소주제로 PT 만들기</button>
         </div>
       </section>
@@ -314,6 +335,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
             <button onClick=${v.toggleInfo} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">${v.infoLabel}</button>
             <button onClick=${v.askRefine} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">Claude에게 문장 다듬기</button>
             <span style="flex: 1"></span>
+            <button onClick=${v.saveDeckServer} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">서버에 저장</button>
             <button onClick=${v.onPpt} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">PPT로 내보내기</button>
             <button onClick=${v.onPdf} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1D4ED8; background: #FFFFFF; border: 1px solid #1D4ED8; border-radius: 8px">PDF로 내보내기</button>
           </div>
@@ -383,10 +405,37 @@ const buildHwpx = (text) => {
     ['Contents/header.xml', S['Contents/header.xml']], ['Contents/section0.xml', HWPX_PARTS.secHead + ps.join('') + '</hs:sec>'], ['settings.xml', S['settings.xml']]
   ]);
 };
+// 저장 서버 주소: ?api=https://서버주소 로 한 번 지정하면 이 브라우저에 기억합니다 (?api=off 로 지우기).
+// 서버가 이 화면을 직접 제공하면 같은 주소를 씁니다. GitHub Pages에서는 지정한 주소가 없으면 저장 기능이 꺼집니다.
+const API_BASE = (() => {
+  const q = new URLSearchParams(location.search).get('api');
+  try {
+    if (q === 'off') localStorage.removeItem('apiBase');
+    else if (q) localStorage.setItem('apiBase', q);
+    const saved = localStorage.getItem('apiBase');
+    if (saved) return saved.replace(/\/+$/, '');
+  } catch (e) {}
+  if (location.protocol === 'file:' || location.hostname.endsWith('github.io')) return '';
+  return location.origin;
+})();
+async function api(path, opts = {}) {
+  if (!API_BASE) throw new Error('저장 서버가 연결되지 않았습니다. README의 "서버 실행"을 참고하세요.');
+  const r = await fetch(API_BASE + path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('서버 응답 ' + r.status));
+  return j;
+}
+const postJson = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const SCREEN_NAMES = ['① 질문·배경', '② 주제·자료', '③ 키워드', '④ 매핑', '⑤ PT 제작'];
+
 class Component extends DCLogic {
+  componentDidMount() {
+    if (!API_BASE) { this.setState({ server: 'none' }); return; }
+    api('/api/health').then(() => this.setState({ server: 'ok' }), () => this.setState({ server: 'down' }));
+  }
   constructor(props) {
     super(props);
-    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', deck: [
+    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
       { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
       { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
       { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
@@ -431,6 +480,7 @@ class Component extends DCLogic {
       ['디지털 격차', '국내 논문 1'], ['알고리즘 이해', '국외 논문 2'], ['생성형 AI 활용', '국외 논문 2'], ['개인정보 보호', '국외 책 1'],
       ['저작권', '국내 논문 2'], ['협업 도구', '국내 책 1']
     ].concat(this.state.mine);
+    this._words = words;
     const addKw = () => {
       const w = this.state.draft.trim();
       if (!w) return;
@@ -652,7 +702,42 @@ class Component extends DCLogic {
       show0: sc === 0, showQ: sc !== 0, go0: go(0), go1: go(1),
       draft: this.state.draft, draftSrc: this.state.draftSrc, onDraft, onDraftSrc, onEnter, addKw,
       show1: sc === 1, show2: sc === 2, show3: sc === 3, show4: sc === 4,
-      go2: go(2), go3: go(3), go4: go(4)
+      go2: go(2), go3: go(3), go4: go(4),
+      ...this.serverVals()
+    };
+  }
+  serverVals() {
+    const st = this.state.server;
+    const pill = { ok: ['서버 연결됨', '#E7F5EC', '#1E6B3A'], down: ['서버 응답 없음', '#FDECEC', '#9B1C1C'], none: ['서버 미연결', '#F1F1EE', '#5C5C57'], checking: ['서버 확인 중', '#F1F1EE', '#5C5C57'] }[st];
+    const fail = (key) => (err) => this.setState({ [key]: '저장하지 못했습니다: ' + err.message });
+    const keywordsNow = () => (this._words || []).map((k, i) => ({ word: k[0], src: k[1] || '', picked: !!this.state.picked[i] }));
+    return {
+      serverLabel: pill[0], serverTitle: API_BASE ? '저장 서버: ' + API_BASE : '저장 서버 주소가 지정되지 않았습니다',
+      serverPill: 'display: inline-flex; align-items: center; height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; border-radius: 999px; background: ' + pill[1] + '; color: ' + pill[2],
+      screenName: SCREEN_NAMES[this.state.screen],
+      fbOpen: this.state.fbOpen, fbName: this.state.fbName, fbText: this.state.fbText, fbNotice: this.state.fbNotice,
+      toggleFb: () => this.setState({ fbOpen: !this.state.fbOpen, fbNotice: '' }),
+      onFbName: (e) => this.setState({ fbName: e.target.value }),
+      onFbText: (e) => this.setState({ fbText: e.target.value }),
+      sendFb: () => {
+        const text = this.state.fbText.trim();
+        if (!text) { this.setState({ fbNotice: '의견을 적어주세요.' }); return; }
+        postJson('/api/feedback', { name: this.state.fbName.trim(), screen: SCREEN_NAMES[this.state.screen], text })
+          .then(() => this.setState({ fbText: '', fbNotice: '의견을 저장했습니다. 고맙습니다.' }), fail('fbNotice'));
+      },
+      saveScriptServer: async () => {
+        try {
+          const text = this.state.script || '';
+          const r = await postJson('/api/materials', { kind: 'script', title: '강의 원고', content: { text, keywords: keywordsNow().filter((k) => k.picked) } });
+          await api('/api/materials/hwpx', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buildHwpx(text || '강의 원고') });
+          this.setState({ scriptNotice: '원고(JSON)와 HWPX 파일을 서버 data 폴더에 저장했습니다. (' + r.id + ')' });
+        } catch (err) { fail('scriptNotice')(err); }
+      },
+      saveMapServer: () => postJson('/api/materials', { kind: 'map', title: '키워드 매핑', content: { nodes: this.state.nodes } })
+        .then((r) => this.setState({ mapNotice: '매핑 지도를 서버 data 폴더에 저장했습니다. (' + r.id + ')' }), fail('mapNotice')),
+      saveDeckServer: () => postJson('/api/materials', { kind: 'deck', title: (this.state.deck[0] || {}).heading || 'PT', content: { slides: this.state.deck } })
+        .then((r) => this.setState({ notice: 'PT 슬라이드를 서버 data 폴더에 저장했습니다. (' + r.id + ')' }), fail('notice')),
+      mapNotice: this.state.mapNotice
     };
   }
 }

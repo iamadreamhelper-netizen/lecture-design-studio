@@ -10,14 +10,42 @@
 5. **PT 제작**: 슬라이드 편집, 이미지 추가, 인포그래픽, 문장 다듬기, PDF(인쇄)
 
 ## 실행
-빌드 과정이 없습니다. `index.html`을 웹 서버로 열면 됩니다 (GitHub Pages 그대로 동작).
-로컬: `python3 -m http.server` 후 http://localhost:8000
+### 화면만 보기 (GitHub Pages)
+빌드 과정이 없습니다. Pages에서 `index.html`이 그대로 열립니다. 이때는 저장 서버가 없어 상단에 "서버 미연결"이 뜨고, 의견·자료 저장은 동작하지 않습니다.
+
+### 서버 실행 (의견·자료 저장)
+Node.js 18 이상만 있으면 됩니다. 추가 설치는 없습니다.
+```
+npm start          # 또는 node server/server.js
+```
+브라우저에서 http://localhost:8787 을 열면 화면과 저장 기능이 함께 동작합니다. 저장한 내용은 `data/` 폴더에 쌓입니다 ([data/README.md](data/README.md)).
+
+다른 주소에 서버를 올렸다면, Pages 화면 주소 뒤에 `?api=https://서버주소`를 한 번 붙여 열면 그 브라우저가 기억합니다 (`?api=off`로 해제).
+
+| 환경 변수 | 기본값 | 뜻 |
+|---|---|---|
+| `PORT` | 8787 | 서버 포트 |
+| `HOST` | 127.0.0.1 | 외부 접속을 받으려면 `0.0.0.0` |
+| `DATA_DIR` | `./data` | 저장 폴더 |
+| `ALLOW_ORIGIN` | Pages 주소, localhost | 서버를 부를 수 있는 화면 주소(쉼표 구분) |
+
+### 서버 API
+| 요청 | 내용 |
+|---|---|
+| `GET /api/health` | 연결 확인 |
+| `POST /api/feedback` · `GET /api/feedback` | 의견 저장 · 최근 100개 |
+| `POST /api/materials` (`kind`: script, map, deck, keywords) | 자료 저장 |
+| `POST /api/materials/hwpx` | HWPX 파일 저장 |
+| `GET /api/materials` · `GET /api/materials/<kind>/<id>` | 목록 · 하나 받기 |
 
 ## 현재 한계 (시안)
 - 자료 목록·키워드·제안 문장은 예시 데이터입니다. 실제 검색(OpenAlex, KCI)과 Claude 연결은 구현 단계에서 붙입니다.
+- 서버에는 아직 로그인이 없습니다. 인터넷에 공개하기 전에 접근 제한이 필요합니다.
 - PPT 내보내기는 구현 단계(pptxgenjs)에서 연결합니다.
 - HWPX는 최소 골격으로 만들며, 한글 프로그램에서의 열림 확인이 필요합니다.
 
 ## 구성
 - `index.html`: 앱 전체 (Preact + htm)
+- `server/server.js`: 저장 서버 (외부 패키지 없음)
+- `data/`: 의견과 만든 자료 저장 폴더
 - `vendor/htm-preact.js`: htm 3.1.1 standalone (Preact 포함, Apache-2.0)
