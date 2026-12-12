@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>강의설계 스튜디오 (시안)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F6F3}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+@media print{body *{visibility:hidden}.slide-print,.slide-print *{visibility:visible}.slide-print{position:fixed;left:0;top:0;width:100%;border:0 !important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { h, html, render, Component as PComponent } from './vendor/htm-preact.js';
+class DCLogic extends PComponent {
+  render() { const v = this.renderVals(); return view(v); }
+}
+const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1A1A1A; background: #F6F6F3">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; background: #FFFFFF; border-bottom: 1px solid #E4E4DF">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <h1 style="margin: 0; font-size: 20px; font-weight: 700">강의설계 스튜디오</h1>
+      <span style="font-size: 14px; color: #5C5C57">강의: 디지털 리터러시 교육 (예시)</span>
+    </div>
+    <nav aria-label="설계 단계" style="display: flex; flex-wrap: wrap; gap: 8px">
+      ${(v.steps||[]).map((s) => html`
+        <button onClick=${s.go} style=${s.style}>${s.label}</button>
+      `)}
+    </nav>
+  </header>
+
+  <main style="max-width: 1200px; margin: 0 auto; padding: 32px">
+
+    ${v.showQ ? html`
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; margin-bottom: 24px; padding: 14px 18px; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 12px">
+        <span style="font-size: 13px; font-weight: 700; color: #8A4B0F">핵심 질문·배경</span>
+        <span style="flex: 1 1 400px; font-size: 15px">학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까?</span>
+        <button onClick=${v.go0} style="height: 36px; padding: 0 12px; font-size: 13px; background: #FFFFFF; border: 1px solid #F0D9B5; border-radius: 8px">질문 고치기</button>
+      </div>
+    ` : null}
+
+    ${v.show0 ? html`
+      <section style="display: flex; flex-wrap: wrap; gap: 24px">
+        <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <div>
+            <h2 style="margin: 0 0 6px; font-size: 24px">① 질문과 배경</h2>
+            <p style="margin: 0; font-size: 15px; color: #5C5C57">강의로 풀고 싶은 질문과 그 배경을 적으면, Claude가 주제와 찾아볼 이론을 제안합니다. 이 질문은 모든 단계 위에 고정되어, 끝에서 해결책으로 답합니다.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 16px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="q" style="font-size: 13px; font-weight: 500">핵심 질문이나 배경</label>
+              <span style="font-size: 13px; color: #5C5C57">이 강의로 풀고 싶은 질문, 또는 그런 고민이 생긴 상황을 자유롭게 적어주세요.</span>
+              <textarea id="q" rows="5" defaultValue="학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다." style="padding: 10px 12px; font-size: 15px; line-height: 1.6; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <label for="who" style="font-size: 13px; font-weight: 500">대상 학습자</label>
+                <input id="who" defaultValue="중학교 2학년" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <label for="goal" style="font-size: 13px; font-weight: 500">강의 후 기대하는 변화</label>
+                <input id="goal" defaultValue="출처를 확인하고 교차 검증한 뒤 인용한다" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+              </div>
+            </div>
+            <button style="align-self: flex-start; height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">Claude에게 주제 제안 받기</button>
+          </div>
+        </div>
+        <aside style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
+          <h3 style="margin: 0; font-size: 16px">Claude의 제안</h3>
+          <div style="font-size: 13px; font-weight: 500; color: #5C5C57">강의주제 후보</div>
+          ${(v.topics||[]).map((t) => html`
+            <button onClick=${t.pick} aria-pressed=${t.on} style=${t.style}>${t.name}</button>
+          `)}
+          <div style="font-size: 13px; font-weight: 500; color: #5C5C57; margin-top: 4px">찾아볼 이론 방향</div>
+          <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8">
+            <li>정보 평가와 출처 검증 모형</li>
+            <li>비판적 사고 교육 이론</li>
+            <li>디지털 시민성</li>
+          </ul>
+          <div style="font-size: 13px; font-weight: 500; color: #5C5C57; margin-top: 4px">검색어 (국내 / 국외)</div>
+          <p style="margin: 0; font-size: 14px; line-height: 1.7">디지털 리터러시 / digital literacy<br />허위정보 판별 / misinformation literacy<br />수평적 읽기 / lateral reading</p>
+          <button onClick=${v.go1} style="height: 44px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">이 주제로 이론 자료 찾기</button>
+        </aside>
+      </section>
+    ` : null}
+
+    ${v.show1 ? html`
+      <section style="display: flex; flex-direction: column; gap: 20px">
+        <div>
+          <h2 style="margin: 0 0 6px; font-size: 24px">② 주제와 이론 자료</h2>
+          <p style="margin: 0; font-size: 15px; color: #5C5C57">질문에서 나온 검색어로 논문과 발행된 책만 찾습니다. 최근 자료를 피인용순으로 정렬하고 국내와 국외를 번갈아 보여줍니다.</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 3 1 280px">
+            <label for="topic" style="font-size: 13px; font-weight: 500">강의주제</label>
+            <input id="topic" value="디지털 리터러시 교육" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px">
+            <label for="period" style="font-size: 13px; font-weight: 500">기간</label>
+            <select id="period" style="height: 44px; padding: 0 10px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px; background: #FFFFFF">
+              <option>최근 3년</option>
+              <option selected>최근 5년 (2021~2026)</option>
+              <option>최근 10년</option>
+            </select>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px">
+            <label for="ratio" style="font-size: 13px; font-weight: 500">국내 : 국외</label>
+            <select id="ratio" style="height: 44px; padding: 0 10px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px; background: #FFFFFF">
+              <option selected>1 : 1 번갈아</option>
+              <option>1 : 2</option>
+            </select>
+          </div>
+          <button style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">자료 찾기</button>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; overflow-x: auto">
+          <table style="width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px">
+            <thead>
+              <tr style="text-align: left; color: #5C5C57; background: #FAFAF8">
+                <th style="padding: 12px 16px; font-weight: 500">선택</th>
+                <th style="padding: 12px 16px; font-weight: 500">구분</th>
+                <th style="padding: 12px 16px; font-weight: 500">서지정보 (APA)</th>
+                <th style="padding: 12px 16px; font-weight: 500">DOI / ISBN</th>
+                <th style="padding: 12px 16px; font-weight: 500">피인용 (연평균)</th>
+                <th style="padding: 12px 16px; font-weight: 500">질문과의 관련</th>
+                <th style="padding: 12px 16px; font-weight: 500">관련 키워드</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(v.sources||[]).map((r) => html`
+                <tr style="border-top: 1px solid #EEEEEA">
+                  <td style="padding: 12px 16px"><input type="checkbox" checked aria-label="자료 선택" /></td>
+                  <td style="padding: 12px 16px; white-space: nowrap"><span style=${r.tagStyle}>${r.tag}</span></td>
+                  <td style="padding: 12px 16px">${r.cite}</td>
+                  <td style="padding: 12px 16px; color: #5C5C57">${r.id}</td>
+                  <td style="padding: 12px 16px; color: #5C5C57; white-space: nowrap">[수] ([수]/년) · ${r.db}</td>
+                  <td style="padding: 12px 16px">${r.rel}</td>
+                  <td style="padding: 12px 16px; color: #5C5C57">${r.kw}</td>
+                </tr>
+              `)}
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; justify-content: flex-end">
+          <button onClick=${v.go2} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">선택한 자료로 키워드 받기</button>
+        </div>
+      </section>
+    ` : null}
+
+    ${v.show2 ? html`
+      <section style="display: flex; flex-wrap: wrap; gap: 24px">
+        <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <div>
+            <h2 style="margin: 0 0 6px; font-size: 24px">③ 키워드 의논</h2>
+            <p style="margin: 0; font-size: 15px; color: #5C5C57">Claude가 선택한 자료에서 후보를 먼저 제시했습니다. 눌러서 확정하거나 해제하고, 필요한 키워드는 직접 추가하세요. 확정 ${v.pickedCount}개</p>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 16px">
+            <div style="display: flex; flex-direction: column; gap: 6px; flex: 2 1 220px">
+              <label for="newKw" style="font-size: 13px; font-weight: 500">내 키워드</label>
+              <input id="newKw" value=${v.draft} onInput=${v.onDraft} onKeyDown=${v.onEnter} placeholder="예: 가짜뉴스 판별" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px; flex: 2 1 220px">
+              <label for="newSrc" style="font-size: 13px; font-weight: 500">근거 자료 (선택)</label>
+              <input id="newSrc" value=${v.draftSrc} onInput=${v.onDraftSrc} onKeyDown=${v.onEnter} placeholder="예: 국내 논문 2" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+            </div>
+            <button onClick=${v.addKw} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">추가</button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+            ${(v.keywords||[]).map((k) => html`
+              <button onClick=${k.pick} aria-pressed=${k.on} style=${k.style}>
+                <span style="display: block; font-size: 15px; font-weight: 700">${k.word}</span>
+                <span style="display: block; font-size: 13px; color: #5C5C57; margin-top: 4px">출처: ${k.src}</span>
+              </button>
+            `)}
+          </div>
+          ${v.showScript ? html`
+            <div style="display: flex; flex-direction: column; gap: 12px; padding: 20px; background: #FFFFFF; border: 2px solid #1D4ED8; border-radius: 12px">
+              <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+                <h3 style="margin: 0; font-size: 18px">강의 원고 초안</h3>
+                <span style="font-size: 13px; color: #5C5C57">확정 키워드 ${v.pickedCount}개와 연결된 이론 자료로 구성</span>
+              </div>
+              <label for="scriptText" style="font-size: 13px; font-weight: 500">원고 (직접 고칠 수 있습니다)</label>
+              <textarea id="scriptText" rows="18" value=${v.script} onInput=${v.onScript} style="padding: 12px 14px; font-size: 15px; line-height: 1.7; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px">
+                <button onClick=${v.makeScript} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">확정 키워드로 다시 만들기</button>
+                <button onClick=${v.saveHwpx} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">HWPX(한글)로 저장</button>
+                <button onClick=${v.closeScript} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">닫기</button>
+              </div>
+              ${v.hasScriptNotice ? html`
+                <p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.scriptNotice}</p>
+              ` : null}
+              <p style="margin: 0; font-size: 13px; color: #5C5C57">시안에서는 정해진 틀로 초안을 만듭니다. 실제 구현에서는 Claude가 자료 원문을 읽고 설명 문장을 작성합니다.</p>
+            </div>
+          ` : null}
+        </div>
+        <aside style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
+          <h3 style="margin: 0; font-size: 16px">Claude와 대화</h3>
+          <p style="margin: 0; padding: 12px; font-size: 14px; line-height: 1.6; background: #F1F4FB; border-radius: 8px">선택한 자료 6편에서 자주 나온 개념 10개를 골랐습니다. '디지털 격차'는 국내 자료에서만 나와 확인이 필요합니다.</p>
+          <p style="margin: 0; padding: 12px; font-size: 14px; line-height: 1.6; background: #F6F6F3; border-radius: 8px">'정보 평가'와 '비판적 사고'를 합쳐도 될까요?</p>
+          <label for="chat" style="font-size: 13px; font-weight: 500">메시지</label>
+          <input id="chat" placeholder="키워드를 고치거나 추가해 달라고 말해보세요" style="height: 44px; padding: 0 12px; font-size: 14px; border: 1px solid #CFCFC8; border-radius: 8px" />
+          <button onClick=${v.makeScript} style="height: 44px; font-size: 15px; font-weight: 500; color: #1D4ED8; background: #FFFFFF; border: 1px solid #1D4ED8; border-radius: 8px">원고 만들기</button>
+          <button onClick=${v.go3} style="height: 44px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">확정 키워드로 매핑하기</button>
+        </aside>
+      </section>
+    ` : null}
+
+    ${v.show3 ? html`
+      <section style="display: flex; flex-direction: column; gap: 16px">
+        <div>
+          <h2 style="margin: 0 0 6px; font-size: 24px">④ 키워드 매핑</h2>
+          <p style="margin: 0; font-size: 15px; color: #5C5C57">가운데 주제에서 소주제, 키워드, 하위 개념으로 가지가 뻗습니다. 노드를 눌러 선택한 뒤 하위 노드를 추가하세요. 주제에 추가하면 새 소주제가 되고, 소주제 아래에 추가한 노드는 ③ 키워드 목록에도 자동으로 들어갑니다.</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 16px">
+          <div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px">
+            <span style="font-size: 13px; color: #5C5C57">선택한 노드</span>
+            <span style="font-size: 16px; font-weight: 700; color: #B45309">${v.selLabel}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 2 1 240px">
+            <label for="childName" style="font-size: 13px; font-weight: 500">하위 노드 이름</label>
+            <input id="childName" value=${v.ndraft} onInput=${v.onNDraft} onKeyDown=${v.onNEnter} placeholder="예: 출처 확인" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+          </div>
+          <button onClick=${v.addChild} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">하위 노드 추가</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+          <button onClick=${v.zoomOut} aria-label="축소" style="width: 44px; height: 44px; font-size: 20px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">−</button>
+          <span style="min-width: 56px; text-align: center; font-size: 14px; font-weight: 500">${v.zoomPct}%</span>
+          <button onClick=${v.zoomIn} aria-label="확대" style="width: 44px; height: 44px; font-size: 20px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">+</button>
+          <button onClick=${v.zoomReset} style="height: 44px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">100%</button>
+          <span style="font-size: 13px; color: #5C5C57">Ctrl + 마우스 휠: 확대·축소 (40~200%) · Shift + 왼쪽 버튼 끌기: 지도 이동</span>
+        </div>
+        <div ref=${v.setMapBox} style="max-height: 720px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; overflow: auto; background-image: radial-gradient(#E4E4DF 1px, transparent 1px); background-size: 16px 16px">
+          <div style=${v.zoomBoxStyle}>
+          <div style=${v.zoomMapStyle}>
+            ${(v.mapLines||[]).map((ln) => html`
+              <div aria-hidden="true" style=${ln.style}></div>
+            `)}
+            ${(v.mapNodes||[]).map((nd) => html`
+              <button onClick=${nd.pick} aria-pressed=${nd.on} style=${nd.style}>${nd.label}</button>
+            `)}
+          </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 12px">
+          <div style="font-size: 13px; font-weight: 700; color: #8A4B0F">질문에 대한 해결책 흐름</div>
+          <div style="font-size: 15px; line-height: 1.7">소주제 1에서 정보를 판단하는 기준을 배우고, 소주제 2에서 그 기준을 SNS와 AI 답변에 적용하며, 소주제 3에서 출처를 밝혀 인용하는 습관으로 마무리합니다.</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+          <button style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">Claude에게 묶음 제안 받기</button>
+          <button onClick=${v.go4} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">소주제로 PT 만들기</button>
+        </div>
+      </section>
+    ` : null}
+
+    ${v.show4 ? html`
+      <section style="display: flex; flex-wrap: wrap; gap: 24px">
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0 0 8px; font-size: 24px">⑤ PT 제작</h2>
+          ${(v.slides||[]).map((sl) => html`
+            <button onClick=${sl.pick} aria-pressed=${sl.on} style=${sl.style}>
+              <span style="font-size: 12px; color: #5C5C57">${sl.n}</span>
+              <span style="font-size: 14px">${sl.title}</span>
+            </button>
+          `)}
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 16px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px">
+            <label for="slHead" style="font-size: 13px; font-weight: 500">슬라이드 제목</label>
+            <input id="slHead" value=${v.cur.heading} onInput=${v.onHead} style="height: 44px; padding: 0 10px; font-size: 14px; border: 1px solid #CFCFC8; border-radius: 8px" />
+            <label for="slBody" style="font-size: 13px; font-weight: 500">본문 (한 줄에 한 항목)</label>
+            <textarea id="slBody" rows="4" value=${v.cur.bodyText} onInput=${v.onBody} style="padding: 8px 10px; font-size: 14px; line-height: 1.6; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
+          </div>
+        </div>
+        <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <div class="slide-print" style="aspect-ratio: 16 / 9; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
+            <div style="font-size: 14px; color: #1D4ED8; font-weight: 700">${v.cur.tag}</div>
+            <div style="font-size: 30px; font-weight: 700">${v.cur.heading}</div>
+            <div style="display: flex; gap: 24px; flex: 1; min-height: 0">
+              <ul style="flex: 1; margin: 0; padding-left: 20px; font-size: 17px; line-height: 1.8">
+                ${(v.cur.bullets||[]).map((b) => html`
+                  <li>${b.text}</li>
+                `)}
+              </ul>
+              <div style="flex: 1; min-width: 0; display: flex">
+                ${v.cur.hasImg ? html`
+                  <div role="img" aria-label="슬라이드 이미지" style=${v.cur.imgStyle}></div>
+                ` : null}
+                ${v.cur.showInfo ? html`
+                  <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px">
+                    ${(v.cur.bullets||[]).map((b) => html`
+                      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: ${b.tint}; border-radius: 10px">
+                        <span style="flex: none; width: 32px; height: 32px; border-radius: 999px; background: #1D4ED8; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; justify-content: center">${b.n}</span>
+                        <span style="font-size: 15px; font-weight: 500">${b.text}</span>
+                      </div>
+                    `)}
+                  </div>
+                ` : null}
+                ${v.cur.showEmpty ? html`
+                  <div style="flex: 1; min-height: 160px; background: #EEF1F6; border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; font-size: 14px; color: #5C5C57">아래 버튼으로 이미지나 인포그래픽을 넣으세요</div>
+                ` : null}
+              </div>
+            </div>
+            <div style="font-size: 12px; color: #5C5C57">출처: [자료 목록의 APA 표기]</div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px">
+            <label for="imgFile" style="display: inline-flex; align-items: center; height: 44px; padding: 0 16px; box-sizing: border-box; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px; cursor: pointer">이미지 추가</label>
+            <input id="imgFile" type="file" accept="image/*" onChange=${v.onImg} style="position: absolute; width: 1px; height: 1px; opacity: 0" />
+            ${v.cur.hasImg ? html`
+              <button onClick=${v.removeImg} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">이미지 빼기</button>
+            ` : null}
+            <button onClick=${v.toggleInfo} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">${v.infoLabel}</button>
+            <button onClick=${v.askRefine} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">Claude에게 문장 다듬기</button>
+            <span style="flex: 1"></span>
+            <button onClick=${v.onPpt} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">PPT로 내보내기</button>
+            <button onClick=${v.onPdf} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1D4ED8; background: #FFFFFF; border: 1px solid #1D4ED8; border-radius: 8px">PDF로 내보내기</button>
+          </div>
+          ${v.showRefine ? html`
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; background: #F1F4FB; border: 1px solid #9DB4E8; border-radius: 12px">
+              <div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 4px">
+                <span style="font-size: 13px; color: #5C5C57">Claude의 제목 제안 (시안용 예시)</span>
+                <span style="font-size: 16px; font-weight: 700">${v.refineText}</span>
+              </div>
+              <button onClick=${v.applyRefine} style="height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">적용</button>
+              <button onClick=${v.closeRefine} style="height: 44px; padding: 0 16px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 8px">닫기</button>
+            </div>
+          ` : null}
+          ${v.hasNotice ? html`
+            <p role="status" style="margin: 0; padding: 12px 16px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 12px">${v.notice}</p>
+          ` : null}
+        </div>
+      </section>
+    ` : null}
+
+  </main>
+</div>`;
+
+const HWPX_PARTS = {"static": {"mimetype": "application/hwp+zip", "version.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><hv:HCFVersion xmlns:hv=\"http://www.hancom.co.kr/hwpml/2011/version\" tagetApplication=\"WORDPROCESSOR\" major=\"5\" minor=\"1\" micro=\"0\" buildNumber=\"1\" os=\"1\" xmlVersion=\"1.4\" application=\"Hancom Office Hangul\" appVersion=\"11, 0, 0, 0\"/>", "META-INF/container.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><ocf:container xmlns:ocf=\"urn:oasis:names:tc:opendocument:xmlns:container\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\"><ocf:rootfiles><ocf:rootfile full-path=\"Contents/content.hpf\" media-type=\"application/hwpml-package+xml\"/></ocf:rootfiles></ocf:container>", "META-INF/manifest.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><odf:manifest xmlns:odf=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"/>", "settings.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><ha:HWPApplicationSetting xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><ha:CaretPosition listIDRef=\"0\" paraIDRef=\"0\" pos=\"0\"/></ha:HWPApplicationSetting>", "Contents/header.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><hh:head xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" version=\"1.4\" secCnt=\"1\"><hh:beginNum page=\"1\" footnote=\"1\" endnote=\"1\" pic=\"1\" tbl=\"1\" equation=\"1\"/><hh:refList><hh:fontfaces itemCnt=\"7\"><hh:fontface lang=\"HANGUL\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface><hh:fontface lang=\"LATIN\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface><hh:fontface lang=\"HANJA\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface><hh:fontface lang=\"JAPANESE\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface><hh:fontface lang=\"OTHER\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface><hh:fontface lang=\"SYMBOL\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface><hh:fontface lang=\"USER\" fontCnt=\"2\"><hh:font id=\"0\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\"/><hh:font id=\"1\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\"/></hh:fontface></hh:fontfaces><hh:borderFills itemCnt=\"2\"><hh:borderFill id=\"1\" threeD=\"0\" shadow=\"0\" centerLine=\"NONE\" breakCellSeparateLine=\"0\"><hh:slash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:backSlash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:leftBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:rightBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:topBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:bottomBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:diagonal type=\"SOLID\" width=\"0.1 mm\" color=\"#000000\"/></hh:borderFill><hh:borderFill id=\"2\" threeD=\"0\" shadow=\"0\" centerLine=\"NONE\" breakCellSeparateLine=\"0\"><hh:slash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:backSlash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/><hh:leftBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:rightBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:topBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:bottomBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/><hh:diagonal type=\"SOLID\" width=\"0.1 mm\" color=\"#000000\"/><hc:fillBrush><hc:winBrush faceColor=\"none\" hatchColor=\"#999999\" alpha=\"0\"/></hc:fillBrush></hh:borderFill></hh:borderFills><hh:charProperties itemCnt=\"4\"><hh:charPr id=\"0\" height=\"1100\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#B2B2B2\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"1\" height=\"1800\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:bold/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#B2B2B2\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"2\" height=\"1300\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:bold/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#B2B2B2\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr><hh:charPr id=\"3\" height=\"1000\" textColor=\"#555555\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\"><hh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/><hh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/><hh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/><hh:strikeout shape=\"NONE\" color=\"#000000\"/><hh:outline type=\"NONE\"/><hh:shadow type=\"NONE\" color=\"#B2B2B2\" offsetX=\"10\" offsetY=\"10\"/></hh:charPr></hh:charProperties><hh:tabProperties itemCnt=\"1\"><hh:tabPr id=\"0\" autoTabLeft=\"0\" autoTabRight=\"0\"/></hh:tabProperties><hh:numberings itemCnt=\"1\"><hh:numbering id=\"1\" start=\"0\"><hh:paraHead start=\"1\" level=\"1\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">^1.</hh:paraHead></hh:numbering></hh:numberings><hh:paraProperties itemCnt=\"4\"><hh:paraPr id=\"0\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"0\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"1\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\"><hh:align horizontal=\"CENTER\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"1400\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"2\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\"><hh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"0\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"1400\" unit=\"HWPUNIT\"/><hc:next value=\"400\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr><hh:paraPr id=\"3\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\"><hh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/><hh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/><hh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/><hh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/><hh:margin><hc:intent value=\"0\" unit=\"HWPUNIT\"/><hc:left value=\"1000\" unit=\"HWPUNIT\"/><hc:right value=\"0\" unit=\"HWPUNIT\"/><hc:prev value=\"0\" unit=\"HWPUNIT\"/><hc:next value=\"200\" unit=\"HWPUNIT\"/></hh:margin><hh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/><hh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/></hh:paraPr></hh:paraProperties><hh:styles itemCnt=\"1\"><hh:style id=\"0\" type=\"PARA\" name=\"바탕글\" engName=\"Normal\" paraPrIDRef=\"0\" charPrIDRef=\"0\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/></hh:styles></hh:refList><hh:compatibleDocument targetProgram=\"HWP201X\"><hh:layoutCompatibility/></hh:compatibleDocument><hh:docOption><hh:linkinfo path=\"\" pageInherit=\"0\" footnoteInherit=\"0\"/></hh:docOption><hh:trackchageConfig flags=\"56\"/></hh:head>"}, "hpfHead": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><opf:package xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" version=\"\" unique-identifier=\"\" id=\"\"><opf:metadata><opf:title>", "hpfTail": "</opf:title><opf:language>ko</opf:language></opf:metadata><opf:manifest><opf:item id=\"header\" href=\"Contents/header.xml\" media-type=\"application/xml\"/><opf:item id=\"section0\" href=\"Contents/section0.xml\" media-type=\"application/xml\"/><opf:item id=\"settings\" href=\"settings.xml\" media-type=\"application/xml\" isEmbeded=\"0\"/></opf:manifest><opf:spine><opf:itemref idref=\"header\" linear=\"yes\"/><opf:itemref idref=\"section0\" linear=\"yes\"/></opf:spine></opf:package>", "secHead": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?><hs:sec xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\">", "secPr": "<hp:secPr id=\"\" textDirection=\"HORIZONTAL\" spaceColumns=\"1134\" tabStop=\"8000\" tabStopVal=\"4000\" tabStopUnit=\"HWPUNIT\" outlineShapeIDRef=\"1\" memoShapeIDRef=\"0\" textVerticalWidthHead=\"0\" masterPageCnt=\"0\"><hp:grid lineGrid=\"0\" charGrid=\"0\" wonggojiFormat=\"0\"/><hp:startNum pageStartsOn=\"BOTH\" page=\"0\" pic=\"0\" tbl=\"0\" equation=\"0\"/><hp:visibility hideFirstHeader=\"0\" hideFirstFooter=\"0\" hideFirstMasterPage=\"0\" border=\"SHOW_ALL\" fill=\"SHOW_ALL\" hideFirstPageNum=\"0\" hideFirstEmptyLine=\"0\" showLineNumber=\"0\"/><hp:lineNumberShape restartType=\"0\" countBy=\"0\" distance=\"0\" startNumber=\"0\"/><hp:pagePr landscape=\"WIDELY\" width=\"59528\" height=\"84186\" gutterType=\"LEFT_ONLY\"><hp:margin header=\"4252\" footer=\"4252\" gutter=\"0\" left=\"8504\" right=\"8504\" top=\"5668\" bottom=\"4252\"/></hp:pagePr><hp:footNotePr><hp:autoNumFormat type=\"DIGIT\" userChar=\"\" prefixChar=\"\" suffixChar=\")\" supscript=\"0\"/><hp:noteLine length=\"-1\" type=\"SOLID\" width=\"0.12 mm\" color=\"#000000\"/><hp:noteSpacing betweenNotes=\"283\" belowLine=\"567\" aboveLine=\"850\"/><hp:numbering type=\"CONTINUOUS\" newNum=\"1\"/><hp:placement place=\"EACH_COLUMN\" beneathText=\"0\"/></hp:footNotePr><hp:endNotePr><hp:autoNumFormat type=\"DIGIT\" userChar=\"\" prefixChar=\"\" suffixChar=\")\" supscript=\"0\"/><hp:noteLine length=\"-1\" type=\"SOLID\" width=\"0.12 mm\" color=\"#000000\"/><hp:noteSpacing betweenNotes=\"283\" belowLine=\"567\" aboveLine=\"850\"/><hp:numbering type=\"CONTINUOUS\" newNum=\"1\"/><hp:placement place=\"END_OF_DOCUMENT\" beneathText=\"0\"/></hp:endNotePr><hp:pageBorderFill type=\"BOTH\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\"><hp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/></hp:pageBorderFill><hp:pageBorderFill type=\"EVEN\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\"><hp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/></hp:pageBorderFill><hp:pageBorderFill type=\"ODD\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\"><hp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/></hp:pageBorderFill></hp:secPr><hp:ctrl><hp:colPr id=\"\" type=\"NEWSPAPER\" layout=\"LEFT\" colCount=\"1\" sameSz=\"1\" sameGap=\"0\"/></hp:ctrl>"};
+
+const hwpxEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
+const crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+const zipStore = (entries) => {
+  const enc = new TextEncoder(), chunks = [], central = []; let off = 0;
+  entries.forEach(([name, text]) => {
+    const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(lh.buffer), nm, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+    ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + data.length;
+  });
+  const csize = central.reduce((s, c) => s + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)]);
+};
+const buildHwpx = (text) => {
+  const lines = text.split('\n');
+  const title = lines[0] || '강의 원고';
+  const para = (i, pp, cp, t, first) => '<hp:p id="' + i + '" paraPrIDRef="' + pp + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' +
+    (first ? '<hp:run charPrIDRef="' + cp + '">' + HWPX_PARTS.secPr + '</hp:run>' : '') +
+    (t ? '<hp:run charPrIDRef="' + cp + '"><hp:t>' + hwpxEsc(t) + '</hp:t></hp:run>' : '<hp:run charPrIDRef="' + cp + '"/>') + '</hp:p>';
+  const ps = [para(0, 1, 1, title, true)];
+  lines.slice(1).forEach((ln, i) => {
+    let pp = 0, cp = 0;
+    if (/^\d+\. /.test(ln)) { pp = 2; cp = 2; } else if (ln.startsWith('·')) { pp = 3; } else if (ln.startsWith('참고문헌')) { pp = 2; cp = 3; }
+    ps.push(para(i + 1, pp, cp, ln, false));
+  });
+  const S = HWPX_PARTS.static;
+  return zipStore([
+    ['mimetype', S['mimetype']], ['version.xml', S['version.xml']], ['META-INF/container.xml', S['META-INF/container.xml']],
+    ['META-INF/manifest.xml', S['META-INF/manifest.xml']], ['Contents/content.hpf', HWPX_PARTS.hpfHead + hwpxEsc(title) + HWPX_PARTS.hpfTail],
+    ['Contents/header.xml', S['Contents/header.xml']], ['Contents/section0.xml', HWPX_PARTS.secHead + ps.join('') + '</hs:sec>'], ['settings.xml', S['settings.xml']]
+  ]);
+};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', deck: [
+      { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
+      { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
+      { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
+      { tag: '소주제 3 · 책임 있는 디지털 시민', heading: '출처를 밝히는 디지털 시민', bodyText: '출처 표기 방법\n개인정보 지키기\n책임 있게 공유하기', img: '', info: false, better: '인용할 때는 출처를 함께' },
+      { tag: '참고문헌', heading: '참고문헌', bodyText: '[자료 목록의 APA 표기 1]\n[자료 목록의 APA 표기 2]', img: '', info: false, better: '참고문헌 (APA 7판)' }
+    ], zoom: 1, sel: 'root', ndraft: '', nodes: [
+      { id: 'root', label: '디지털 리터러시 교육', parent: null },
+      { id: 'g1', label: '소주제 1 · 정보를 판단하는 힘', parent: 'root' },
+      { id: 'g2', label: '소주제 2 · 알고리즘과 AI 이해', parent: 'root' },
+      { id: 'g3', label: '소주제 3 · 책임 있는 디지털 시민', parent: 'root' },
+      { id: 'k1', label: '정보 평가', parent: 'g1' },
+      { id: 'k2', label: '비판적 사고', parent: 'g1' },
+      { id: 'k3', label: '미디어 리터러시', parent: 'g1' },
+      { id: 'k4', label: '알고리즘 이해', parent: 'g2' },
+      { id: 'k5', label: '생성형 AI 활용', parent: 'g2' },
+      { id: 'k6', label: '디지털 시민성', parent: 'g3' },
+      { id: 'k7', label: '개인정보 보호', parent: 'g3' },
+      { id: 'c1', label: '출처 확인', parent: 'k1' }
+    ] };
+  }
+  renderVals() {
+    const sc = this.state.screen;
+    const go = (n) => () => this.setState({ screen: n });
+    const labels = ['① 질문·배경', '② 주제·자료', '③ 키워드', '④ 매핑', '⑤ PT 제작'];
+    const steps = labels.map((label, i) => ({
+      label,
+      go: go(i),
+      style: 'height: 44px; padding: 0 16px; font-size: 14px; border-radius: 999px; ' + (sc === i ? 'background: #1D4ED8; color: #FFFFFF; border: 1px solid #1D4ED8; font-weight: 700' : 'background: #FFFFFF; color: #1A1A1A; border: 1px solid #CFCFC8')
+    }));
+    const dom = 'padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #FDF0E3; color: #8A4B0F';
+    const intl = 'padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #E6EEFC; color: #1D4ED8';
+    const sources = [
+      { tag: '국외 논문', tagStyle: intl, cite: '[저자] ([연도]). [논문 제목]. [학술지], [권](호), 쪽.', id: 'DOI', db: 'OpenAlex', kw: '정보 평가, 비판적 사고', rel: '판단 기준 제시' },
+      { tag: '국내 논문', tagStyle: dom, cite: '[저자] ([연도]). [논문 제목]. [학술지], [권](호), 쪽.', id: 'DOI', db: 'KCI', kw: '디지털 시민성, 디지털 격차', rel: '배경 설명' },
+      { tag: '국외 논문', tagStyle: intl, cite: '[저자] ([연도]). [논문 제목]. [학술지], [권](호), 쪽.', id: 'DOI', db: 'OpenAlex', kw: '알고리즘 이해, 생성형 AI 활용', rel: 'AI 답변 검증' },
+      { tag: '국내 논문', tagStyle: dom, cite: '[저자] ([연도]). [논문 제목]. [학술지], [권](호), 쪽.', id: 'DOI', db: 'KCI', kw: '미디어 리터러시, 저작권', rel: '수업 활동 사례' },
+      { tag: '국외 책', tagStyle: intl, cite: '[저자] ([연도]). [책 제목]. [출판사].', id: 'ISBN', db: 'Google Books', kw: '개인정보 보호', rel: '보조 자료' },
+      { tag: '국내 책', tagStyle: dom, cite: '[저자] ([연도]). [책 제목]. [출판사].', id: 'ISBN', db: '국립중앙도서관', kw: '협업 도구', rel: '보조 자료' }
+    ];
+    const words = [
+      ['정보 평가', '국외 논문 1'], ['비판적 사고', '국외 논문 1'], ['디지털 시민성', '국내 논문 1'], ['미디어 리터러시', '국내 논문 2'],
+      ['디지털 격차', '국내 논문 1'], ['알고리즘 이해', '국외 논문 2'], ['생성형 AI 활용', '국외 논문 2'], ['개인정보 보호', '국외 책 1'],
+      ['저작권', '국내 논문 2'], ['협업 도구', '국내 책 1']
+    ].concat(this.state.mine);
+    const addKw = () => {
+      const w = this.state.draft.trim();
+      if (!w) return;
+      const idx = words.length;
+      const src = this.state.draftSrc.trim() || '직접 입력';
+      this.setState({ mine: [...this.state.mine, [w, src]], picked: { ...this.state.picked, [idx]: true }, draft: '', draftSrc: '' });
+    };
+    const onDraft = (e) => this.setState({ draft: e.target.value });
+    const onDraftSrc = (e) => this.setState({ draftSrc: e.target.value });
+    const onEnter = (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addKw(); };
+    const picked = this.state.picked;
+    const keywords = words.map(([word, src], i) => {
+      const on = !!picked[i];
+      return {
+        word, src, on: on ? 'true' : 'false',
+        pick: () => this.setState({ picked: { ...this.state.picked, [i]: !this.state.picked[i] } }),
+        style: 'text-align: left; min-height: 64px; padding: 12px 16px; border-radius: 10px; color: #1A1A1A; ' + (on ? 'background: #E6EEFC; border: 2px solid #1D4ED8' : 'background: #FFFFFF; border: 2px dashed #CFCFC8')
+      };
+    });
+    const pickedCount = keywords.filter((k) => k.on === 'true').length;
+    const makeScript = () => {
+      const chosen = keywords.filter((k) => k.on === 'true');
+      const lines = [
+        '[강의 원고] 디지털 리터러시 교육',
+        '',
+        '1. 도입',
+        '오늘 우리가 함께 풀 질문은 이것입니다. "SNS 정보를 어떻게 하면 스스로 판단할 수 있을까?"',
+        '이 질문에 답하기 위해 ' + chosen.length + '개의 핵심 개념을 연구 자료와 함께 살펴봅니다.',
+        ''
+      ];
+      chosen.forEach((k, i) => {
+        lines.push((i + 2) + '. 「' + k.word + '」');
+        lines.push('· 근거 이론: ' + k.src + ' [APA 표기]');
+        lines.push('· 도입 발문: 「' + k.word + '」과 관련해 최근 겪은 일을 떠올려 봅시다.');
+        lines.push('· 설명: ' + k.src + '의 이론을 바탕으로 「' + k.word + '」의 정의와 핵심 원리를 설명합니다. [자료 요약에서 가져올 내용]');
+        lines.push('· 질문과 연결: 이 개념이 "스스로 판단하기"에 어떻게 도움이 되는지 정리합니다.');
+        lines.push('');
+      });
+      lines.push((chosen.length + 2) + '. 마무리');
+      lines.push('오늘 배운 개념을 연결하면 처음 질문에 대한 답이 됩니다. 다음 시간 전까지 SNS 글 하나를 골라 출처를 확인해 봅시다.');
+      lines.push('');
+      lines.push('참고문헌: [자료 목록의 APA 표기]');
+      this.setState({ script: lines.join('\n'), showScript: true });
+    };
+    const nodes = this.state.nodes;
+    const CX = 568, CY = 330, RX = 175, RY = 105;
+    const kids = (id) => nodes.filter((n) => n.parent === id);
+    const leaves = {};
+    const countLeaves = (id) => { const k = kids(id); const c = k.length ? k.reduce((s, n) => s + countLeaves(n.id), 0) : 1; leaves[id] = c; return c; };
+    countLeaves('root');
+    const pos = {}, depthOf = {};
+    const place = (id, depth, a0, a1) => {
+      const a = (a0 + a1) / 2;
+      depthOf[id] = depth;
+      pos[id] = depth === 0 ? { x: CX, y: CY } : { x: CX + Math.cos(a) * depth * RX, y: CY + Math.sin(a) * depth * RY };
+      let start = a0;
+      kids(id).forEach((k) => { const span = (a1 - a0) * leaves[k.id] / leaves[id]; place(k.id, depth + 1, start, start + span); start += span; });
+    };
+    place('root', 0, -Math.PI / 2, 1.5 * Math.PI);
+    const maxDepth = Math.max(...Object.values(depthOf));
+    const mapW = Math.max(1136, 2 * (maxDepth * RX + 100)), mapH = Math.max(660, 2 * (maxDepth * RY + 50));
+    const offX = mapW / 2 - CX, offY = mapH / 2 - CY;
+    const mapLines = nodes.filter((n) => n.parent).map((n) => {
+      const p = pos[n.parent], c = pos[n.id];
+      const dx = c.x - p.x, dy = c.y - p.y;
+      const len = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
+      return { key: n.id, style: 'position: absolute; left: ' + (p.x + offX) + 'px; top: ' + (p.y + offY) + 'px; width: ' + len + 'px; height: 2px; background: #C3CEE4; transform-origin: 0 50%; transform: rotate(' + ang + 'rad)' };
+    });
+    const look = ['background: #1D4ED8; color: #FFFFFF; border: 0; font-size: 15px; font-weight: 700; padding: 12px 18px; max-width: 180px',
+      'background: #FFFFFF; color: #1A1A1A; border: 2px solid #1D4ED8; font-size: 13px; font-weight: 700; padding: 8px 14px; max-width: 150px',
+      'background: #E6EEFC; color: #1A1A1A; border: 1px solid #9DB4E8; font-size: 13px; padding: 6px 12px; max-width: 130px',
+      'background: #FFFFFF; color: #1A1A1A; border: 1px dashed #7F9BD6; font-size: 13px; padding: 6px 12px; max-width: 120px'];
+    const sel = this.state.sel;
+    const mapNodes = nodes.map((n) => {
+      const p = pos[n.id], d = Math.min(depthOf[n.id], 3), on = sel === n.id;
+      return {
+        label: n.label, on: on ? 'true' : 'false',
+        pick: () => this.setState({ sel: n.id }),
+        style: 'position: absolute; left: ' + (p.x + offX) + 'px; top: ' + (p.y + offY) + 'px; transform: translate(-50%, -50%); min-height: 36px; border-radius: 999px; line-height: 1.35; text-align: center; ' + look[d] + (on ? '; box-shadow: 0 0 0 3px #F59E0B' : '')
+      };
+    });
+    const selNode = nodes.find((n) => n.id === sel) || nodes[0];
+    const addChild = () => {
+      const w = this.state.ndraft.trim();
+      if (!w) return;
+      const id = 'n' + nodes.length + '-' + Date.now();
+      const st = { nodes: [...this.state.nodes, { id, label: w, parent: sel }], ndraft: '' };
+      if (depthOf[sel] >= 1) {
+        let a = selNode;
+        while (a.parent && a.parent !== 'root') a = nodes.find((n) => n.id === a.parent);
+        const idx = 10 + this.state.mine.length;
+        st.mine = [...this.state.mine, [w, '매핑에서 추가 (' + a.label.split(' · ')[0] + ' 아래)']];
+        st.picked = { ...this.state.picked, [idx]: true };
+      }
+      this.setState(st);
+    };
+    const clampZoom = (z) => Math.min(2, Math.max(0.4, Math.round(z * 100) / 100));
+    if (!this.onMapWheel) {
+      this.onMapWheel = (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const d = e.deltaY;
+        this.setState({ zoom: clampZoom(this.state.zoom * (d > 0 ? 0.9 : 1.1)) });
+      };
+      this.onPanMove = (e) => {
+        const p = this.pan;
+        if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) p.moved = true;
+        p.el.scrollLeft = p.left - dx;
+        p.el.scrollTop = p.top - dy;
+      };
+      this.onPanUp = () => {
+        const p = this.pan;
+        if (!p) return;
+        p.el.style.cursor = '';
+        window.removeEventListener('mousemove', this.onPanMove);
+        window.removeEventListener('mouseup', this.onPanUp);
+        this.panMoved = p.moved;
+        this.pan = null;
+      };
+      this.onPanDown = (e) => {
+        if (e.button !== 0 || !e.shiftKey || !this.mapBox) return;
+        e.preventDefault();
+        const el = this.mapBox;
+        this.pan = { el, x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
+        el.style.cursor = 'grabbing';
+        window.addEventListener('mousemove', this.onPanMove);
+        window.addEventListener('mouseup', this.onPanUp);
+      };
+      this.onPanClick = (e) => { if (this.panMoved) { e.stopPropagation(); e.preventDefault(); this.panMoved = false; } };
+      this.setMapBox = (el) => {
+        if (this.mapBox) {
+          this.mapBox.removeEventListener('wheel', this.onMapWheel);
+          this.mapBox.removeEventListener('mousedown', this.onPanDown);
+          this.mapBox.removeEventListener('click', this.onPanClick, true);
+        }
+        this.mapBox = el;
+        if (el) {
+          el.addEventListener('wheel', this.onMapWheel, { passive: false });
+          el.addEventListener('mousedown', this.onPanDown);
+          el.addEventListener('click', this.onPanClick, true);
+          requestAnimationFrame(() => { el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; el.scrollTop = (el.scrollHeight - el.clientHeight) / 2; });
+        }
+      };
+    }
+    const zoom = this.state.zoom;
+    const PAD = 400;
+    const zoomBoxStyle = 'position: relative; width: ' + (mapW * zoom + 2 * PAD) + 'px; height: ' + (mapH * zoom + 2 * PAD) + 'px';
+    const zoomMapStyle = 'position: absolute; left: ' + PAD + 'px; top: ' + PAD + 'px; width: ' + mapW + 'px; height: ' + mapH + 'px; transform: scale(' + zoom + '); transform-origin: 0 0';
+    const onNDraft = (e) => this.setState({ ndraft: e.target.value });
+    const onNEnter = (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addChild(); };
+    const baseGroups = [
+      { n: 1, name: '정보를 판단하는 힘', items: ['정보 평가', '비판적 사고', '미디어 리터러시'], link: '소주제 2의 바탕' },
+      { n: 2, name: '알고리즘과 AI 이해', items: ['알고리즘 이해', '생성형 AI 활용'], link: '소주제 3으로 이어짐' },
+      { n: 3, name: '책임 있는 디지털 시민', items: ['디지털 시민성', '개인정보 보호'], link: '강의 마무리' }
+    ];
+    const deck = this.state.deck, cs = this.state.cs, cd = deck[cs];
+    const setCur = (patch) => this.setState({ deck: this.state.deck.map((s, i) => (i === this.state.cs ? { ...s, ...patch } : s)) });
+    const slides = deck.map((s, i) => ({
+      n: i + 1, title: s.tag === s.heading ? s.tag : s.tag + ' · ' + s.heading, on: i === cs ? 'true' : 'false',
+      pick: () => this.setState({ cs: i, refine: false, notice: '' }),
+      style: 'display: flex; gap: 10px; align-items: baseline; text-align: left; color: #1A1A1A; min-height: 44px; padding: 12px 14px; border-radius: 8px; ' + (i === cs ? 'background: #E6EEFC; border: 1px solid #1D4ED8' : 'background: #FFFFFF; border: 1px solid #E4E4DF')
+    }));
+    const tints = ['#E6EEFC', '#FDF0E3', '#E7F5EC', '#F3E8FB'];
+    const bullets = cd.bodyText.split('\n').map((t) => t.trim()).filter(Boolean).map((text, i) => ({ text, n: i + 1, tint: tints[i % tints.length] }));
+    const cur = { tag: cd.tag, heading: cd.heading, bodyText: cd.bodyText, bullets, img: cd.img, imgStyle: 'flex: 1; min-height: 160px; border-radius: 8px; background: center / contain no-repeat url("' + cd.img + '")', hasImg: !!cd.img, showInfo: !cd.img && cd.info, showEmpty: !cd.img && !cd.info };
+    const onImg = (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => setCur({ img: r.result, info: false });
+      r.readAsDataURL(f);
+      e.target.value = '';
+    };
+    return {
+      steps, sources, keywords, pickedCount, slides, cur, onImg,
+      makeScript, showScript: this.state.showScript, script: this.state.script, onScript: (e) => this.setState({ script: e.target.value }), closeScript: () => this.setState({ showScript: false }),
+      hasScriptNotice: !!this.state.scriptNotice, scriptNotice: this.state.scriptNotice,
+      saveHwpx: async () => {
+        const blob = buildHwpx(this.state.script || '강의 원고');
+        const name = '강의원고.hwpx';
+        try {
+          const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use('downloads'), new Promise((r) => setTimeout(() => r(null), 2000))]) : null;
+          if (dl) {
+            await dl.save({ filename: name, data: blob });
+            this.setState({ scriptNotice: '강의원고.hwpx 파일을 저장했습니다. 한글에서 열어 확인하세요.' });
+            return;
+          }
+        } catch (err) {
+          if (err && err.code === 'declined') { this.setState({ scriptNotice: '저장을 취소했습니다.' }); return; }
+        }
+        try {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = name; a.style.display = 'none';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          this.setState({ scriptNotice: '강의원고.hwpx 파일을 내려받았습니다. 내려받기가 시작되지 않으면 미리보기 화면이 파일 저장을 막은 것입니다.' });
+        } catch (err) {
+          this.setState({ scriptNotice: '이 미리보기 화면에서는 파일을 저장할 수 없습니다.' });
+        }
+      },
+      onHead: (e) => setCur({ heading: e.target.value }), onBody: (e) => setCur({ bodyText: e.target.value }),
+      removeImg: () => setCur({ img: '' }),
+      toggleInfo: () => setCur({ info: !cd.info, img: '' }), infoLabel: cd.info ? '인포그래픽 끄기' : '인포그래픽 만들기',
+      askRefine: () => this.setState({ refine: true, notice: '' }), showRefine: this.state.refine, refineText: cd.better,
+      applyRefine: () => { setCur({ heading: cd.better }); this.setState({ refine: false }); }, closeRefine: () => this.setState({ refine: false }),
+      onPpt: () => this.setState({ notice: 'PPT 파일 만들기는 실제 구현 단계(pptxgenjs)에서 연결됩니다. 이 시안에서는 외부 라이브러리를 불러올 수 없어 파일을 만들지 않습니다.' }),
+      onPdf: () => { try { window.print(); this.setState({ notice: '인쇄 창에서 대상을 "PDF로 저장"으로 고르면 현재 슬라이드가 PDF로 저장됩니다.' }); } catch (err) { this.setState({ notice: '이 미리보기에서는 인쇄 창을 열 수 없습니다.' }); } },
+      hasNotice: !!this.state.notice, notice: this.state.notice,
+      mapNodes, mapLines, zoomBoxStyle, zoomMapStyle, zoomPct: Math.round(zoom * 100), setMapBox: this.setMapBox,
+      zoomIn: () => this.setState({ zoom: clampZoom(this.state.zoom * 1.1) }), zoomOut: () => this.setState({ zoom: clampZoom(this.state.zoom * 0.9) }), zoomReset: () => this.setState({ zoom: 1 }), selLabel: selNode.label, ndraft: this.state.ndraft, onNDraft, onNEnter, addChild,
+      topics: ['디지털 리터러시 교육', '허위정보 판별 교육', '비판적 사고 교육'].map((name, i) => ({
+        name, on: this.state.topic === i ? 'true' : 'false',
+        pick: () => this.setState({ topic: i }),
+        style: 'text-align: left; min-height: 44px; padding: 10px 14px; font-size: 15px; border-radius: 8px; color: #1A1A1A; ' + (this.state.topic === i ? 'background: #E6EEFC; border: 2px solid #1D4ED8; font-weight: 700' : 'background: #FFFFFF; border: 1px solid #CFCFC8')
+      })),
+      show0: sc === 0, showQ: sc !== 0, go0: go(0), go1: go(1),
+      draft: this.state.draft, draftSrc: this.state.draftSrc, onDraft, onDraftSrc, onEnter, addKw,
+      show1: sc === 1, show2: sc === 2, show3: sc === 3, show4: sc === 4,
+      go2: go(2), go3: go(3), go4: go(4)
+    };
+  }
+}
+
+render(h(Component, {}), document.getElementById('app'));
+</script>
+</body>
+</html>
