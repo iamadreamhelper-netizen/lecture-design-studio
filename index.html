@@ -88,6 +88,24 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
             </div>
             <button onClick=${v.suggest} style="align-self: flex-start; height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">${v.suggestLabel}</button>
             ${v.suggNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.suggNotice}</p>` : null}
+            ${v.manual ? html`
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed #1D4ED8; border-radius: 8px; background: #F5F8FF">
+                <div style="font-size: 14px; line-height: 1.7">
+                  <b>반자동 방식</b> (Claude Pro 안에서, 추가 비용 없음)<br />
+                  1. 요청문이 복사되고 claude.ai가 새 탭으로 열렸습니다. 입력창에 붙여 넣고(Ctrl+V) 보내세요.<br />
+                  2. Claude의 답 전체를 복사(답 아래 복사 버튼)해 아래 칸에 붙여 넣고 '제안 채우기'를 누르세요.
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button onClick=${v.copyPrompt} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">요청문 다시 복사</button>
+                  <button onClick=${v.openClaude} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">claude.ai 다시 열기</button>
+                  <button onClick=${v.showPrompt} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; color: #1A1A1A; border-radius: 8px">요청문 보기</button>
+                </div>
+                ${v.promptShown ? html`<textarea readOnly rows="8" value=${v.promptText} onFocus=${(e) => e.target.select()} style="padding: 8px 10px; font-size: 13px; line-height: 1.5; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px"></textarea>` : null}
+                <label for="paste" style="font-size: 13px; font-weight: 500">제안 붙여넣기</label>
+                <textarea id="paste" rows="5" value=${v.paste} onInput=${v.onPaste} placeholder="Claude의 답을 여기에 붙여 넣으세요" style="padding: 8px 10px; font-size: 14px; line-height: 1.5; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px; resize: vertical"></textarea>
+                <button onClick=${v.applyPaste} style="align-self: flex-start; height: 40px; padding: 0 18px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">제안 채우기</button>
+              </div>
+            ` : null}
           </div>
         </div>
         <aside style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
@@ -460,6 +478,57 @@ function makeSuggestions(q, who, goal) {
   add(terms, ['수업 설계 / instructional design', '프로젝트 기반 학습 / project-based learning', '백워드 설계 / backward design']);
   return { topics: topics.slice(0, 3), theories: theories.slice(0, 3), terms: terms.slice(0, 3) };
 }
+// 반자동 주제 제안: claude.ai에 붙여 넣을 요청문을 만들고, 돌아온 답을 너그럽게 읽는다
+function buildPrompt(q, who, goal) {
+  return [
+    '나는 교사이고 강의를 설계하고 있어. 아래 질문에 답하는 강의를 만들고 싶어.',
+    '',
+    '- 핵심 질문이나 배경: ' + q,
+    '- 대상 학습자: ' + (who || '(미입력)'),
+    '- 강의 후 기대하는 변화: ' + (goal || '(미입력)'),
+    '',
+    '다음 세 가지를 각각 3개씩 한국어 짧은 명사구로 제안해 줘.',
+    '1) topics: 강의주제 후보',
+    '2) theories: 논문과 책에서 찾아볼 교육학 이론 방향',
+    '3) terms: 국내(KCI)·국외 논문 검색어, "한국어 / English" 형식',
+    '',
+    '설명 없이 아래 JSON 형식 하나로만 답해 줘.',
+    '{"topics": ["", "", ""], "theories": ["", "", ""], "terms": ["", "", ""]}'
+  ].join('\n');
+}
+function parseSuggestion(text) {
+  const t = String(text || '').replace(/[“”]/g, '"');
+  const clean = (a) => (Array.isArray(a) ? a.map((x) => String(x).trim()).filter(Boolean).slice(0, 5) : []);
+  const pickObj = (o) => {
+    if (!o || typeof o !== 'object') return null;
+    const get = (...ks) => { for (const k of Object.keys(o)) if (ks.some((x) => k.toLowerCase().includes(x))) return o[k]; return null; };
+    const r = { topics: clean(get('topic', '주제')), theories: clean(get('theor', '이론')), terms: clean(get('term', 'keyword', '검색')) };
+    return r.topics.length || r.theories.length || r.terms.length ? r : null;
+  };
+  // 1) JSON: 코드 블록 안 또는 첫 { 부터 마지막 } 까지
+  const cands = [];
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i); if (fence) cands.push(fence[1]);
+  const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) cands.push(t.slice(a, b + 1));
+  for (const c of cands) {
+    for (const v of [c, c.replace(/,\s*([}\]])/g, '$1').replace(/'/g, '"')]) {
+      try { const r = pickObj(JSON.parse(v)); if (r) return r; } catch (e) {}
+    }
+  }
+  // 2) 제목 + 목록 형식: '주제', '이론', '검색어' 줄 아래의 항목들
+  const out = { topics: [], theories: [], terms: [] };
+  let cur = null;
+  for (const raw of t.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const item = line.match(/^(?:[-*•·]|\d+[.)])\s+(.+)$/);
+    if (cur && item && !/^\*\*/.test(line)) { out[cur].push(item[1].replace(/\*\*/g, '').replace(/^"|",?$/g, '').trim()); continue; }
+    const head = line.replace(/[#*:：\d).\s]/g, '').toLowerCase();
+    if (/topic|주제/.test(head) && head.length < 20) { cur = 'topics'; continue; }
+    if (/theor|이론/.test(head) && head.length < 20) { cur = 'theories'; continue; }
+    if (/term|검색/.test(head) && head.length < 20) { cur = 'terms'; continue; }
+  }
+  return out.topics.length || out.theories.length || out.terms.length ? { topics: out.topics.slice(0, 5), theories: out.theories.slice(0, 5), terms: out.terms.slice(0, 5) } : null;
+}
+const CLAUDE_URL = 'https://claude.ai/new';
 const SCREEN_NAMES = ['① 질문·배경', '② 주제·자료', '③ 키워드', '④ 매핑', '⑤ PT 제작'];
 
 class Component extends DCLogic {
@@ -469,7 +538,7 @@ class Component extends DCLogic {
   }
   constructor(props) {
     super(props);
-    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', srcNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
+    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
       { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
       { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
       { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
@@ -785,18 +854,46 @@ class Component extends DCLogic {
       suggest: () => {
         const q = this.state.q.trim(), who = this.state.who, goal = this.state.goal;
         if (!q) { this.setState({ suggNotice: '핵심 질문이나 배경을 먼저 적어주세요.' }); return; }
-        this.setState({ suggBusy: true, suggNotice: '' });
         const done = (sugg, note) => {
-          this.setState({ suggBusy: false, topic: 0, sugg, suggNotice: note });
+          const cur = this.sugg();
+          const merged = { topics: sugg.topics.length ? sugg.topics : cur.topics, theories: sugg.theories.length ? sugg.theories : cur.theories, terms: sugg.terms.length ? sugg.terms : cur.terms };
+          this.setState({ suggBusy: false, topic: 0, sugg: merged, suggNotice: note });
           // 좁은 화면에서는 제안 칸이 아래로 내려가므로 결과가 보이게 옮긴다
           setTimeout(() => { const a = document.querySelector('aside'); if (a && a.getBoundingClientRect().top > innerHeight - 80) a.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
         };
-        const local = (why) => done(makeSuggestions(q, who, goal), why + ' 그래서 브라우저 안 규칙으로 만든 예시 제안을 보여줍니다.');
-        if (!API_BASE) return local('저장 서버가 연결되지 않아 실제 Claude를 부를 수 없습니다.');
-        if (this.state.server === 'ok' && !this.state.claudeOn) return local('서버에 Claude API 키(ANTHROPIC_API_KEY)가 아직 없습니다.');
+        this._done = done;
+        // 반자동: 요청문 복사 + claude.ai 새 탭 (팝업 차단을 피하려고 클릭 순간에 바로 연다)
+        const manual = (why) => {
+          const text = buildPrompt(q, who, goal);
+          this._prompt = text;
+          const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
+          copied.then((ok) => this.setState({ suggBusy: false, manual: true, promptShown: !ok,
+            suggNotice: (why ? why + ' ' : '') + (ok ? '요청문을 복사했습니다. claude.ai에 붙여 넣어 주세요.' : '자동 복사가 막혔습니다. 아래 요청문을 직접 복사해 주세요.') }));
+        };
+        const useApi = API_BASE && this.state.server === 'ok' && this.state.claudeOn;
+        if (!useApi) { window.open(CLAUDE_URL, '_blank', 'noopener'); return manual(''); }
+        this.setState({ suggBusy: true, suggNotice: '' });
         postJson('/api/suggest', { q, who, goal }).then(
           (r) => done({ topics: r.topics, theories: r.theories, terms: r.terms }, 'Claude가 적은 질문을 읽고 오른쪽 제안을 새로 만들었습니다.'),
-          (e) => local('Claude 제안을 받지 못했습니다(' + e.message + ').'));
+          (e) => this.setState({ suggBusy: false, manual: true, suggNotice: '자동 제안을 받지 못했습니다(' + e.message + '). 아래 반자동 방식으로 받아 주세요.' }));
+      },
+      manual: this.state.manual, paste: this.state.paste, promptShown: this.state.promptShown,
+      promptText: this._prompt || buildPrompt(this.state.q.trim(), this.state.who, this.state.goal),
+      onPaste: (e) => this.setState({ paste: e.target.value }),
+      copyPrompt: () => {
+        const text = buildPrompt(this.state.q.trim(), this.state.who, this.state.goal); this._prompt = text;
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+          () => this.setState({ suggNotice: '요청문을 다시 복사했습니다.' }),
+          () => this.setState({ promptShown: true, suggNotice: '자동 복사가 막혔습니다. 아래 요청문을 직접 복사해 주세요.' }));
+      },
+      openClaude: () => window.open(CLAUDE_URL, '_blank', 'noopener'),
+      showPrompt: () => this.setState({ promptShown: !this.state.promptShown }),
+      applyPaste: () => {
+        const r = parseSuggestion(this.state.paste);
+        if (!r) { this.setState({ suggNotice: '붙여 넣은 답에서 주제·이론·검색어를 찾지 못했습니다. Claude의 답 전체를 복사했는지 확인해 주세요.' }); return; }
+        const miss = [['주제', r.topics], ['이론', r.theories], ['검색어', r.terms]].filter(([, a]) => !a.length).map(([n]) => n);
+        (this._done || ((s) => this.setState({ topic: 0, sugg: s })))(r, 'Claude의 답으로 오른쪽 제안을 채웠습니다.' + (miss.length ? ' (' + miss.join('·') + '은 찾지 못해 이전 값을 두었습니다.)' : ''));
+        this.setState({ paste: '' });
       },
       srcNotice: this.state.srcNotice,
       findSources: () => this.setState({ srcNotice: '아래 목록은 예시입니다. 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 검색어: ' + this.sugg().terms.join(', ') }),
