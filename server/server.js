@@ -50,6 +50,46 @@ async function suggestTopics(q, who, goal) {
   const pick = (a) => (Array.isArray(a) ? a.map((x) => String(x).slice(0, 120)).slice(0, 3) : []);
   return { topics: pick(out.topics), theories: pick(out.theories), terms: pick(out.terms) };
 }
+// KCI(한국학술지인용색인) 국내 논문 검색: KCI_API_KEY 가 있을 때만 동작. 키는 KCI 오픈API(open.kci.go.kr)에서 무료 신청.
+// 응답 XML의 태그 이름이 바뀌어도 버티도록 여러 이름을 시도한다.
+const KCI_KEY = process.env.KCI_API_KEY || '';
+const xmlDecode = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+const tagAll = (x, names) => { for (const n of names) { const m = [...x.matchAll(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'g'))].map((a) => xmlDecode(a[1])).filter(Boolean); if (m.length) return m; } return []; };
+const tag1 = (x, names) => tagAll(x, names)[0] || '';
+async function kciSearch(q, fromY) {
+  const out = new Map();
+  for (const term of q.split('|').map((t) => t.trim()).filter(Boolean).slice(0, 4)) {
+    const u = new URL('https://open.kci.go.kr/po/openapi/openApiSearch.kci');
+    Object.entries({ apiCode: 'articleSearch', key: KCI_KEY, title: term, dateFrom: fromY + '01', displayCount: '50' }).forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error('KCI 응답 오류 ' + r.status);
+    const xml = await r.text();
+    const err = tag1(xml, ['error-message', 'errorMessage', 'resultMsg']);
+    const recs = xml.match(/<record[\s>][\s\S]*?<\/record>/g) || [];
+    if (!recs.length && err) throw new Error('KCI: ' + err);
+    for (const x of recs) {
+      const title = tag1(x, ['article-title', 'title-group', 'title']);
+      if (!title) continue;
+      const year = Number(tag1(x, ['pub-year', 'pubYear', 'year'])) || null;
+      if (year && year < fromY) continue;
+      const doi = tag1(x, ['doi']);
+      const id = tag1(x, ['article-id', 'articleId']) || doi || title;
+      out.set(id, {
+        id: 'kci:' + id, side: 'dom', kind: 'paper', db: 'KCI', title, year,
+        authors: tagAll(x, ['author', 'author-name']).slice(0, 25),
+        venue: tag1(x, ['journal-name', 'journalName']), publisher: tag1(x, ['publisher-name', 'publisher']),
+        volume: tag1(x, ['volume']), issue: tag1(x, ['issue']), fpage: tag1(x, ['fpage']), lpage: tag1(x, ['lpage']),
+        doi: doi ? (doi.startsWith('http') ? doi : 'https://doi.org/' + doi) : '',
+        link: tag1(x, ['url']) || (doi ? 'https://doi.org/' + doi : ''),
+        cites: Number(tag1(x, ['citation-count', 'citationCount', 'citation'])) || 0,
+        kw: tagAll(x, ['keyword']).slice(0, 3).join(', '),
+        text: title + ' ' + tag1(x, ['abstract']),
+      });
+    }
+  }
+  return [...out.values()];
+}
 const MAX_BODY = 20 * 1024 * 1024;
 const KINDS = ['script', 'deck', 'map', 'keywords'];
 const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/README.md': 'README.md', '/vendor/htm-preact.js': 'vendor/htm-preact.js' };
@@ -123,7 +163,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const p = new URL(req.url, 'http://x').pathname;
 
-  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude });
+  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude, kci: !!KCI_KEY });
   if (p.startsWith('/api/') && !codeOk(req)) return send(res, 401, { error: '접근 코드가 맞지 않습니다.' });
 
   if (p === '/api/suggest' && req.method === 'POST') {
@@ -133,6 +173,15 @@ async function handle(req, res) {
     if (!q) return send(res, 400, { error: '핵심 질문이나 배경을 먼저 적어주세요.' });
     try { return send(res, 200, await suggestTopics(q, clip(b.who, 200), clip(b.goal, 500))); }
     catch (e) { console.error('suggest:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
+  }
+  if (p === '/api/kci' && req.method === 'GET') {
+    if (!KCI_KEY) return send(res, 503, { error: '서버에 KCI_API_KEY 가 없습니다.' });
+    const u = new URL(req.url, 'http://x');
+    const q = clip(u.searchParams.get('q'), 300).trim();
+    const fromY = Math.max(1950, Math.min(2100, Number(u.searchParams.get('from')) || new Date().getFullYear() - 5));
+    if (!q) return send(res, 400, { error: '검색어가 비어 있습니다.' });
+    try { return send(res, 200, await kciSearch(q, fromY)); }
+    catch (e) { console.error('kci:', e.message); return send(res, 502, { error: e.message }); }
   }
   if (p === '/api/feedback' && req.method === 'POST') {
     const b = await readJson(req);
