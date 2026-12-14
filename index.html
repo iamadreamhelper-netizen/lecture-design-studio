@@ -86,7 +86,10 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
                 <input id="goal" value=${v.goal} onInput=${v.onGoal} style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
               </div>
             </div>
-            <button onClick=${v.suggest} style="align-self: flex-start; height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">${v.suggestLabel}</button>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <button onClick=${v.suggest} style="height: 44px; padding: 0 20px; font-size: 15px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">${v.suggestLabel}</button>
+              <button onClick=${v.findTheory} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">관련 이론 찾기 →</button>
+            </div>
             ${v.suggNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.suggNotice}</p>` : null}
             ${v.manual ? html`
               <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed #1D4ED8; border-radius: 8px; background: #F5F8FF">
@@ -462,6 +465,7 @@ const SUGGEST_RULES = [
   { re: /인용|출처|표절|저작권/, topics: ['정보 윤리와 인용 교육'], theories: ['학문적 정직성과 인용 교육'], terms: ['인용 교육 / citation literacy', '표절 예방 / plagiarism prevention'] },
   { re: /모둠|협력|협동|토론|팀/, topics: ['협력학습 수업 설계'], theories: ['협동학습 이론'], terms: ['협동학습 / cooperative learning'] },
   { re: /동기|흥미|참여|집중|지루/, topics: ['학습 동기 높이는 수업 설계'], theories: ['ARCS 동기 설계 모형', '자기결정성 이론'], terms: ['학습동기 / learning motivation', '학습 참여 / student engagement'] },
+  { re: /시\s*쓰기|시를|창작|문학|동시/, topics: ['시 창작 교육', '문학 감상과 표현 수업'], theories: ['창작 교육론(과정 중심 쓰기)', '독자반응이론'], terms: ['시 창작 교육 / poetry writing instruction', '창의적 글쓰기 / creative writing pedagogy'] },
   { re: /읽기|문해|독서|글쓰기|어휘/, topics: ['문해력 교육'], theories: ['독해 전략 교수 이론'], terms: ['문해력 / reading literacy', '독해 전략 / reading comprehension strategies'] },
   { re: /탐구|실험|과학|수학|문제\s*해결/, topics: ['탐구 기반 수업'], theories: ['탐구학습 이론'], terms: ['탐구학습 / inquiry-based learning', '문제해결 / problem solving'] },
   { re: /환경|기후|생태|탄소/, topics: ['기후변화 교육'], theories: ['환경교육 이론'], terms: ['기후변화 교육 / climate change education'] },
@@ -899,6 +903,17 @@ class Component extends DCLogic {
         this.setState({ paste: '' });
       },
       srcNotice: this.state.srcNotice,
+      findTheory: () => {
+        const q = this.state.q.trim();
+        if (!q) { this.setState({ suggNotice: '핵심 질문이나 배경을 먼저 적어주세요.' }); return; }
+        // 직접 입력한 주제 > 받은 제안의 선택 후보 > 핵심 질문 첫 줄
+        let topicText = this.state.topicText;
+        if (topicText === null || !topicText.trim()) topicText = this.state.sugg ? (this.state.sugg.topics[this.state.topic] || this.state.sugg.topics[0]) : q.split(/\r?\n/)[0].slice(0, 60);
+        const sugg = this.state.sugg || makeSuggestions(q, this.state.who, this.state.goal);
+        const terms = sugg.terms;
+        this.setState({ topicText, sugg, screen: 1, srcNotice: '② 단계로 넘어왔습니다. 강의주제: 「' + topicText + '」. 주제는 위 칸에서 고칠 수 있습니다. 아래 목록은 예시이며, 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 검색어: ' + terms.join(', ') });
+        window.scrollTo(0, 0);
+      },
       findSources: () => { const t = (this.state.topicText !== null ? this.state.topicText : (this.sugg().topics[this.state.topic] || '')).trim(); this.setState({ srcNotice: '아래 목록은 예시입니다. 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 강의주제: ' + (t || '(비어 있음)') + ' / 검색어: ' + this.sugg().terms.join(', ') }); },
       askGroups: () => this.setState({ mapNotice: '묶음 제안은 서버에 Claude API 키를 연결한 뒤 동작합니다. 지금은 노드를 선택하고 하위 노드를 직접 추가해 묶어 주세요.' })
     };
