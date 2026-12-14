@@ -237,7 +237,14 @@ async function handle(req, res) {
       const r = await fetch(u, { signal: AbortSignal.timeout(20000) });
       const body = await r.text();
       res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(r.ok ? body : JSON.stringify({ error: 'OpenAlex 응답 오류 ' + r.status + (r.status === 429 ? ' (오늘 한도 초과)' : '') }));
+      if (!r.ok) {
+        // OpenAlex가 준 이유를 함께 알려준다 (키 값은 빼고)
+        let why = ''; try { const j = JSON.parse(body); why = String(j.message || j.error || '').slice(0, 200); } catch { why = body.slice(0, 200); }
+        why = why.split(OA_KEY).join('***');
+        console.error('openalex:', r.status, why);
+        return res.end(JSON.stringify({ error: 'OpenAlex ' + r.status + (r.status === 429 ? ' 한도 초과' : r.status === 401 || r.status === 403 ? ' 키 거부' : ' 오류') + (why ? ': ' + why : '') }));
+      }
+      return res.end(body);
     } catch (e) { return send(res, 502, { error: 'OpenAlex 연결 실패: ' + e.message }); }
   }
   if (p === '/api/books' && req.method === 'GET') {

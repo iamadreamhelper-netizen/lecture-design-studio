@@ -1205,7 +1205,12 @@ class Component extends DCLogic {
     const topic = this.curTopic();
     const terms = this.sugg().terms;
     if (!topic && !terms.length) { this.setState({ srcNotice: '강의주제를 먼저 적어주세요.' }); return; }
-    OA_VIA.server = !!this.state.oaOn; OA_VIA.fellBack = '';
+    // 서버 키 상태를 검색 직전에 다시 확인 (Render에 키를 넣은 뒤 새로고침하지 않았거나 서버가 깨어나는 중이었을 수 있음)
+    let oaOn = this.state.oaOn;
+    if (API_BASE && !oaOn) {
+      try { const j = await api('/api/health'); oaOn = !!j.openalex; this.setState({ server: 'ok', oaOn, kciOn: !!j.kci, booksOn: !!j.books, claudeOn: !!j.claude }); } catch (e) {}
+    }
+    OA_VIA.server = !!oaOn; OA_VIA.fellBack = '';
     this.setState({ srcBusy: true, srcNotice: '논문과 책을 찾는 중입니다… (강의주제: ' + (topic || '없음') + ')' });
     try {
       const r = await searchSources({ topic, terms, years: this.state.srcYears, ratio: this.state.srcRatio, q: this.state.q, kciOn: this.state.kciOn, booksOn: this.state.booksOn });
@@ -1214,6 +1219,7 @@ class Component extends DCLogic {
         ? r.fromY + '년 이후 자료 ' + r.rows.length + '건 (국내 ' + nDom + ', 국외 ' + nIntl + '). 국내·국외를 각각 질문과의 관련(높음→보통→낮음) 순으로, 같은 관련도 안에서는 피인용순으로 정렬해 번갈아 놓았습니다. 질문에 가장 맞는 자료를 미리 체크했고, 책은 논문 뒤에 둡니다. 국내 검색어: ' + (r.ko.join(', ') || '없음') + ' / 국외 검색어: ' + (r.en.join(', ') || '없음') + '. 국내 논문 출처: ' + (r.kci ? 'KCI' : 'OpenAlex 한국어 논문') + '. 검색 경로: ' + (OA_VIA.server ? '서버(키 사용)' : '브라우저 직접' + (OA_VIA.fellBack ? ' (서버 실패: ' + OA_VIA.fellBack + ')' : '')) + '.'
         : '찾은 자료가 없습니다. 기간을 넓히거나 ① 단계의 검색어를 바꿔 보세요.';
       if (r.notes.length) msg += ' (일부 실패: ' + Array.from(new Set(r.notes)).join(' / ') + ')';
+      if (!r.rows.length || r.notes.length) msg += ' [검색 경로: ' + (OA_VIA.server ? '서버(Render 키 사용)' : '브라우저 직접' + (OA_VIA.fellBack ? ', 서버 실패 이유: ' + OA_VIA.fellBack : API_BASE ? ', 서버에 OpenAlex 키가 안 보임' : ', 서버 연결 안 됨')) + ']';
       this.setState({ srcRows: r.rows, srcSel: {}, srcNotice: msg });
     } catch (e) {
       this.setState({ srcNotice: '검색 실패: ' + e.message });
