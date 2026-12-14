@@ -607,7 +607,7 @@ function apaCite(w) {
   return s;
 }
 // 질문에서 뜻 있는 단어만 뽑기 (조사·어미를 대충 떼어냄)
-const STOP = new Set(['스스로', '학생', '학생들', '어떻게', '하면', '그대로', '있을까', '경우가', '많고', '없이', '하는', '있는', '것을', '위한', '대한', 'the', 'and', 'for', 'with', 'how', 'what']);
+const STOP = new Set(['스스로', '학생', '학생들', '교육', '연구', '확인', '분석', '영향', '방법', '수업', '어떻게', '하면', '그대로', '있을까', '경우가', '많고', '없이', '하는', '있는', '것을', '위한', '대한', 'the', 'and', 'for', 'with', 'how', 'what']);
 const qWords = (q) => Array.from(new Set(String(q || '').split(/[^가-힣A-Za-z0-9]+/)
   .filter((w) => !STOP.has(w))
   .map((w) => w.replace(/(으로|에서|에게|하게|하고|해야|한다|이다|들이|들은|들을|은|는|이|가|을|를|에|의|로|와|과|도|들)$/, ''))
@@ -619,8 +619,9 @@ function relation(title, abs, terms, words) {
   let score = 0;
   const hitT = [], hitW = [];
   terms.forEach((x) => { const k = x.toLowerCase(); if (!k) return; if (ti.includes(k)) { score += 4; hitT.push(x); } else if (ab.includes(k)) { score += 2; hitT.push(x); } });
-  words.forEach((x) => { const k = x.toLowerCase(); if (ti.includes(k)) { score += 2; hitW.push(x); } else if (ab.includes(k)) { score += 1; hitW.push(x); } });
-  const tier = score >= 7 ? 3 : score >= 3 ? 2 : 1;
+  const inHit = (k) => hitT.some((t) => t.toLowerCase().includes(k));
+  words.forEach((x) => { const k = x.toLowerCase(); if (inHit(k)) return; if (ti.includes(k)) { score += 2; hitW.push(x); } else if (ab.includes(k)) { score += 1; hitW.push(x); } });
+  const tier = score >= 8 ? 3 : score >= 4 ? 2 : 1;
   const parts = [['', '관련 낮음', '관련 보통', '관련 높음'][tier]];
   if (hitT.length) parts.push('검색어 「' + hitT.slice(0, 3).join(', ') + '」');
   if (hitW.length) parts.push('일치 단어: ' + hitW.slice(0, 5).join(', '));
@@ -675,7 +676,7 @@ async function searchSources({ topic, terms, years, ratio, q, kciOn }) {
     b ? safe(oaSearch(en, 'language:en,type:book,' + date, 10), '국외 책') : []
   ]);
   // 국내: 질문 단어 + 한국어 검색어, 국외: 영어 검색어와 그 낱말 (질문이 한국어라 영어 초록과는 직접 비교 불가)
-  const koWords = Array.from(new Set(qWords(q + ' ' + topic).concat(ko.flatMap((t) => t.split(/\s+/)).filter((w) => w.length >= 2))));
+  const koWords = qWords(q + ' ' + topic);
   const enWords = Array.from(new Set(en.flatMap((t) => t.toLowerCase().split(/[^a-z0-9-]+/)).filter((w) => w.length >= 3 && !ENSTOP.has(w))));
   const fin = (w) => {
     const age = Math.max(1, nowY - (w.year || nowY) + 1);
