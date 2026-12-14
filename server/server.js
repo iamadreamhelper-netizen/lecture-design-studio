@@ -123,7 +123,7 @@ async function kciSearch(q, fromY) {
 }
 // ③ 키워드 후보: 화면이 만든 요청문(선택한 자료 목록 포함)을 그대로 Claude에 보낸다
 const KW_SCHEMA = { type: 'object', additionalProperties: false, required: ['keywords'], properties: { keywords: { type: 'array', items: {
-  type: 'object', additionalProperties: false, required: ['word', 'source'], properties: { word: { type: 'string' }, source: { type: 'string' } } } } } };
+  type: 'object', additionalProperties: false, required: ['word', 'type', 'source'], properties: { word: { type: 'string' }, type: { type: 'string', enum: ['지식', '방법', '해결책'] }, source: { type: 'string' } } } } } };
 async function suggestKeywords(prompt) {
   const msg = await claude.beta.messages.create({
     model: CLAUDE_MODEL, max_tokens: 4000,
@@ -134,7 +134,22 @@ async function suggestKeywords(prompt) {
   });
   if (msg.stop_reason === 'refusal') throw Object.assign(new Error('Claude가 이 요청에 답하지 않았습니다.'), { code: 502 });
   const out = JSON.parse(msg.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-  return { keywords: (out.keywords || []).slice(0, 16).map((k) => ({ word: clip(k.word, 60), source: clip(k.source, 60) })) };
+  return { keywords: (out.keywords || []).slice(0, 16).map((k) => ({ word: clip(k.word, 60), type: clip(k.type, 10), source: clip(k.source, 60) })) };
+}
+// ② 지식·방법·해결책 정리: 화면이 만든 요청문(체크한 자료와 초록)을 Claude에 보낸다
+const INS_SCHEMA = { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: {
+  type: 'object', additionalProperties: false, required: ['n', '지식', '방법', '해결책'],
+  properties: { n: { type: 'integer' }, '지식': { type: 'string' }, '방법': { type: 'string' }, '해결책': { type: 'string' } } } } } };
+async function suggestInsights(prompt) {
+  const msg = await claude.beta.messages.create({
+    model: CLAUDE_MODEL, max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: INS_SCHEMA } },
+    system: '당신은 교사의 강의 설계를 돕는 교육학 연구자입니다. 각 자료의 초록에서 교사의 질문과 밀접한 지식·방법·해결책을 한국어 짧은 구절로 정리합니다. 초록에 없는 내용은 지어내지 않고 빈 문자열로 둡니다.',
+    messages: [{ role: 'user', content: prompt }],
+  });
+  if (msg.stop_reason === 'refusal') throw Object.assign(new Error('Claude가 이 요청에 답하지 않았습니다.'), { code: 502 });
+  return JSON.parse(msg.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
 }
 const MAX_BODY = 20 * 1024 * 1024;
 const KINDS = ['script', 'deck', 'map', 'keywords'];
@@ -219,6 +234,13 @@ async function handle(req, res) {
     if (!q) return send(res, 400, { error: '핵심 질문이나 배경을 먼저 적어주세요.' });
     try { return send(res, 200, await suggestTopics(q, clip(b.who, 200), clip(b.goal, 500))); }
     catch (e) { console.error('suggest:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
+  }
+  if (p === '/api/insights' && req.method === 'POST') {
+    if (!claude) return send(res, 503, { error: '서버에 ANTHROPIC_API_KEY 가 없어 Claude 정리를 쓸 수 없습니다.' });
+    const prompt = clip((await readJson(req)).prompt, 40000).trim();
+    if (!prompt) return send(res, 400, { error: '요청문이 비어 있습니다.' });
+    try { return send(res, 200, await suggestInsights(prompt)); }
+    catch (e) { console.error('insights:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
   }
   if (p === '/api/keywords' && req.method === 'POST') {
     if (!claude) return send(res, 503, { error: '서버에 ANTHROPIC_API_KEY 가 없어 Claude 제안을 쓸 수 없습니다.' });
