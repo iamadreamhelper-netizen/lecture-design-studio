@@ -779,7 +779,8 @@ async function searchSources({ topic, terms, years, ratio, q, kciOn }) {
   const db = rank(dedupe(domB.map((x) => fromOpenAlex(x, 'dom', 'book'))), B);
   const ib = rank(dedupe(intlB.map((x) => fromOpenAlex(x, 'intl', 'book'))), B);
   // 기본 체크: 각 묶음에서 가장 높은 관련도 단계의 자료 (국외는 한국어 질문과 직접 비교가 안 되어 '보통'이 최고일 수 있음)
-  [dp, ip, db, ib].forEach((L) => { const top = Math.max(0, ...L.map((x) => x.tier)); L.forEach((x) => { x.pick = x.tier === top && x.tier >= 2; }); });
+  // 묶음마다 최고 관련도 자료 중 앞쪽(논문 5건, 책 2건)만 체크
+  [[dp, 5], [ip, 5], [db, 2], [ib, 2]].forEach(([L, n]) => { const top = Math.max(0, ...L.map((x) => x.tier)); let c = 0; L.forEach((x) => { x.pick = x.tier === top && x.tier >= 2 && c++ < n; }); });
   const rows = interleave(dp, ip, a, b).concat(interleave(db, ib, a, b));
   return { rows, notes, fromY, nowY, ko, en, kci: !!kciRows };
 }
