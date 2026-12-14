@@ -14,8 +14,9 @@
 빌드 과정이 없습니다. Pages에서 `index.html`이 그대로 열립니다. 이때는 저장 서버가 없어 상단에 "서버 미연결"이 뜨고, 의견·자료 저장은 동작하지 않습니다.
 
 ### 서버 실행 (의견·자료 저장)
-Node.js 18 이상만 있으면 됩니다. 추가 설치는 없습니다.
+Node.js 18 이상이 필요합니다. 처음 한 번 `npm install`로 Claude SDK를 설치합니다.
 ```
+npm install
 npm start          # 또는 node server/server.js
 ```
 브라우저에서 http://localhost:8787 을 열면 화면과 저장 기능이 함께 동작합니다. 저장한 내용은 `data/` 폴더에 쌓입니다 ([data/README.md](data/README.md)).
@@ -31,13 +32,15 @@ npm start          # 또는 node server/server.js
 | `ACCESS_CODE` | 없음 | 정하면 저장·조회에 이 코드가 필요 (인터넷 배포 시 필수) |
 | `STORAGE` | local | `github`이면 저장소 `data/`에 커밋 |
 | `GITHUB_TOKEN`, `GITHUB_REPO`, `GITHUB_BRANCH` | – , – , main | `STORAGE=github`일 때 사용 |
+| `ANTHROPIC_API_KEY` | 없음 | 정하면 ① 'Claude에게 주제 제안 받기'가 실제 Claude를 부름. 없으면 예시 제안 |
+| `CLAUDE_MODEL` | claude-opus-5-5 | 주제 제안에 쓸 모델 |
 
 ### 인터넷에 올리기 (Render 무료)
 무료 서버는 재시작하면 디스크가 지워지므로, 인터넷 서버는 저장 내용을 **이 저장소의 `data/` 폴더에 커밋**합니다 (`STORAGE=github`).
 
 1. GitHub에서 [Fine-grained token](https://github.com/settings/personal-access-tokens/new)을 만듭니다. Repository access는 이 저장소 하나, 권한은 **Contents: Read and write**만 줍니다.
 2. [Render 블루프린트 배포](https://render.com/deploy?repo=https://github.com/iamadreamhelper-netizen/lecture-design-studio)를 열고 GitHub 계정을 연결합니다. 저장소의 `render.yaml`이 설정을 채웁니다.
-3. 입력 칸 두 개를 채웁니다. `GITHUB_TOKEN`: 1번 토큰, `ACCESS_CODE`: 동료와 나눌 접근 코드 (8자 이상 권장).
+3. 입력 칸을 채웁니다. `GITHUB_TOKEN`: 1번 토큰, `ACCESS_CODE`: 접근 코드 (8자 이상 권장), `ANTHROPIC_API_KEY`: [Claude Console](https://platform.claude.com/settings/keys)에서 만든 API 키 (비워 두면 주제 제안은 예시로 동작).
 4. 배포가 끝나면 `https://<서비스이름>.onrender.com` 에서 화면과 저장이 함께 동작합니다. 처음 저장할 때 접근 코드를 물어봅니다.
 5. GitHub Pages 화면에서 쓰려면 `https://iamadreamhelper-netizen.github.io/lecture-design-studio/?api=https://<서비스이름>.onrender.com` 으로 한 번 엽니다.
 
@@ -46,14 +49,15 @@ npm start          # 또는 node server/server.js
 ### 서버 API
 | 요청 | 내용 |
 |---|---|
-| `GET /api/health` | 연결 확인 |
+| `GET /api/health` | 연결 확인 (`claude`: API 키 연결 여부) |
+| `POST /api/suggest` (`q`, `who`, `goal`) | Claude 주제·이론·검색어 제안 |
 | `POST /api/feedback` · `GET /api/feedback` | 의견 저장 · 최근 100개 |
 | `POST /api/materials` (`kind`: script, map, deck, keywords) | 자료 저장 |
 | `POST /api/materials/hwpx` | HWPX 파일 저장 |
 | `GET /api/materials` · `GET /api/materials/<kind>/<id>` | 목록 · 하나 받기 |
 
 ## 현재 한계 (시안)
-- 자료 목록·키워드·제안 문장은 예시 데이터입니다. 실제 검색(OpenAlex, KCI)과 Claude 연결은 구현 단계에서 붙입니다.
+- 자료 목록·키워드·제안 문장은 예시 데이터입니다. 실제 검색(OpenAlex, KCI)은 구현 단계에서 붙입니다. Claude 연결은 ① 주제 제안만 되어 있습니다(서버에 API 키 필요).
 - 접근 제한은 공유 접근 코드 하나입니다. 사용자별 로그인은 아직 없습니다.
 - PPT 내보내기는 구현 단계(pptxgenjs)에서 연결합니다.
 - HWPX는 최소 골격으로 만들며, 한글 프로그램에서의 열림 확인이 필요합니다.

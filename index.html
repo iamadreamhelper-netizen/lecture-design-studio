@@ -465,7 +465,7 @@ const SCREEN_NAMES = ['① 질문·배경', '② 주제·자료', '③ 키워드
 class Component extends DCLogic {
   componentDidMount() {
     if (!API_BASE) { this.setState({ server: 'none' }); return; }
-    api('/api/health').then(() => this.setState({ server: 'ok' }), () => this.setState({ server: 'down' }));
+    api('/api/health').then((j) => this.setState({ server: 'ok', claudeOn: !!j.claude }), () => this.setState({ server: 'down' }));
   }
   constructor(props) {
     super(props);
@@ -783,10 +783,20 @@ class Component extends DCLogic {
       suggestLabel: this.state.suggBusy ? '제안 만드는 중…' : 'Claude에게 주제 제안 받기',
       suggNotice: this.state.suggNotice,
       suggest: () => {
-        if (!this.state.q.trim()) { this.setState({ suggNotice: '핵심 질문이나 배경을 먼저 적어주세요.' }); return; }
+        const q = this.state.q.trim(), who = this.state.who, goal = this.state.goal;
+        if (!q) { this.setState({ suggNotice: '핵심 질문이나 배경을 먼저 적어주세요.' }); return; }
         this.setState({ suggBusy: true, suggNotice: '' });
-        setTimeout(() => this.setState({ suggBusy: false, topic: 0, sugg: makeSuggestions(this.state.q, this.state.who, this.state.goal),
-          suggNotice: '적은 질문의 낱말로 오른쪽 제안을 새로 만들었습니다. 지금은 브라우저 안 규칙으로 만든 예시이며, 실제 Claude 제안은 서버에 Claude API 키를 연결한 뒤 동작합니다.' }), 400);
+        const done = (sugg, note) => {
+          this.setState({ suggBusy: false, topic: 0, sugg, suggNotice: note });
+          // 좁은 화면에서는 제안 칸이 아래로 내려가므로 결과가 보이게 옮긴다
+          setTimeout(() => { const a = document.querySelector('aside'); if (a && a.getBoundingClientRect().top > innerHeight - 80) a.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+        };
+        const local = (why) => done(makeSuggestions(q, who, goal), why + ' 그래서 브라우저 안 규칙으로 만든 예시 제안을 보여줍니다.');
+        if (!API_BASE) return local('저장 서버가 연결되지 않아 실제 Claude를 부를 수 없습니다.');
+        if (this.state.server === 'ok' && !this.state.claudeOn) return local('서버에 Claude API 키(ANTHROPIC_API_KEY)가 아직 없습니다.');
+        postJson('/api/suggest', { q, who, goal }).then(
+          (r) => done({ topics: r.topics, theories: r.theories, terms: r.terms }, 'Claude가 적은 질문을 읽고 오른쪽 제안을 새로 만들었습니다.'),
+          (e) => local('Claude 제안을 받지 못했습니다(' + e.message + ').'));
       },
       srcNotice: this.state.srcNotice,
       findSources: () => this.setState({ srcNotice: '아래 목록은 예시입니다. 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 검색어: ' + this.sugg().terms.join(', ') }),

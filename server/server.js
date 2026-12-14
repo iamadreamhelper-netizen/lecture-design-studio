@@ -11,6 +11,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import Anthropic from '@anthropic-ai/sdk';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
@@ -22,6 +23,33 @@ const ACCESS_CODE = process.env.ACCESS_CODE || '';
 const STORAGE = process.env.STORAGE || 'local';
 const GH = { token: process.env.GITHUB_TOKEN || '', repo: process.env.GITHUB_REPO || '', branch: process.env.GITHUB_BRANCH || 'main' };
 const GH_API = process.env.GITHUB_API_URL || 'https://api.github.com';
+// Claude 주제 제안: ANTHROPIC_API_KEY 가 있으면 서버가 Claude API를 호출한다 (키는 브라우저로 보내지 않음).
+const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+const claude = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
+const SUGGEST_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['topics', 'theories', 'terms'],
+  properties: {
+    topics: { type: 'array', items: { type: 'string' }, description: '강의주제 후보 3개' },
+    theories: { type: 'array', items: { type: 'string' }, description: '찾아볼 이론 방향 3개' },
+    terms: { type: 'array', items: { type: 'string' }, description: '"한국어 검색어 / English search term" 형식 3개' },
+  },
+};
+async function suggestTopics(q, who, goal) {
+  const msg = await claude.beta.messages.create({
+    model: CLAUDE_MODEL, max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SUGGEST_SCHEMA } },
+    system: '당신은 교사의 강의 설계를 돕는 교육학 연구자입니다. 교사가 적은 핵심 질문·대상·기대 변화를 보고, ' +
+      '그 질문에 답하는 강의주제 후보 3개, 논문과 책에서 찾아볼 교육학 이론 방향 3개, ' +
+      '국내(KCI)·국외(OpenAlex) 논문 검색에 쓸 검색어 3개("한국어 / English" 형식)를 제안합니다. 각 항목은 짧은 명사구로, 한국어로 씁니다.',
+    messages: [{ role: 'user', content: `핵심 질문이나 배경: ${q}\n대상 학습자: ${who || '(미입력)'}\n강의 후 기대하는 변화: ${goal || '(미입력)'}` }],
+  });
+  if (msg.stop_reason === 'refusal') throw Object.assign(new Error('Claude가 이 요청에 답하지 않았습니다.'), { code: 502 });
+  const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const out = JSON.parse(text);
+  const pick = (a) => (Array.isArray(a) ? a.map((x) => String(x).slice(0, 120)).slice(0, 3) : []);
+  return { topics: pick(out.topics), theories: pick(out.theories), terms: pick(out.terms) };
+}
 const MAX_BODY = 20 * 1024 * 1024;
 const KINDS = ['script', 'deck', 'map', 'keywords'];
 const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/README.md': 'README.md', '/vendor/htm-preact.js': 'vendor/htm-preact.js' };
@@ -95,9 +123,17 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const p = new URL(req.url, 'http://x').pathname;
 
-  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE });
+  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude });
   if (p.startsWith('/api/') && !codeOk(req)) return send(res, 401, { error: '접근 코드가 맞지 않습니다.' });
 
+  if (p === '/api/suggest' && req.method === 'POST') {
+    if (!claude) return send(res, 503, { error: '서버에 ANTHROPIC_API_KEY 가 없어 Claude 제안을 쓸 수 없습니다.' });
+    const b = await readJson(req);
+    const q = clip(b.q, 3000).trim();
+    if (!q) return send(res, 400, { error: '핵심 질문이나 배경을 먼저 적어주세요.' });
+    try { return send(res, 200, await suggestTopics(q, clip(b.who, 200), clip(b.goal, 500))); }
+    catch (e) { console.error('suggest:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
+  }
   if (p === '/api/feedback' && req.method === 'POST') {
     const b = await readJson(req);
     const text = clip(b.text, 5000).trim();
