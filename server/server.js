@@ -53,6 +53,8 @@ async function suggestTopics(q, who, goal) {
 // KCI(한국학술지인용색인) 국내 논문 검색: KCI_API_KEY 가 있을 때만 동작. 키는 KCI 오픈API(open.kci.go.kr)에서 무료 신청.
 // 응답 XML의 태그 이름이 바뀌어도 버티도록 여러 이름을 시도한다.
 const KCI_KEY = process.env.KCI_API_KEY || '';
+// OpenAlex 무료 키(OPENALEX_API_KEY)가 있으면 화면 대신 서버가 OpenAlex를 호출한다 (키는 브라우저로 보내지 않음)
+const OA_KEY = process.env.OPENALEX_API_KEY || '';
 const xmlDecode = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
 const tagAll = (x, names) => { for (const n of names) { const m = [...x.matchAll(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'g'))].map((a) => xmlDecode(a[1])).filter(Boolean); if (m.length) return m; } return []; };
@@ -178,7 +180,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const p = new URL(req.url, 'http://x').pathname;
 
-  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude, kci: !!KCI_KEY });
+  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude, kci: !!KCI_KEY, openalex: !!OA_KEY });
   if (p.startsWith('/api/') && !codeOk(req)) return send(res, 401, { error: '접근 코드가 맞지 않습니다.' });
 
   if (p === '/api/suggest' && req.method === 'POST') {
@@ -195,6 +197,19 @@ async function handle(req, res) {
     if (!prompt) return send(res, 400, { error: '요청문이 비어 있습니다.' });
     try { return send(res, 200, await suggestKeywords(prompt)); }
     catch (e) { console.error('keywords:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
+  }
+  if (p === '/api/openalex' && req.method === 'GET') {
+    if (!OA_KEY) return send(res, 503, { error: '서버에 OPENALEX_API_KEY 가 없습니다.' });
+    const q = new URL(req.url, 'http://x').searchParams;
+    const u = new URL('https://api.openalex.org/works');
+    for (const k of ['filter', 'sort', 'per_page', 'select']) if (q.get(k)) u.searchParams.set(k, clip(q.get(k), 2000));
+    u.searchParams.set('api_key', OA_KEY);
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(20000) });
+      const body = await r.text();
+      res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(r.ok ? body : JSON.stringify({ error: 'OpenAlex 응답 오류 ' + r.status + (r.status === 429 ? ' (오늘 한도 초과)' : '') }));
+    } catch (e) { return send(res, 502, { error: 'OpenAlex 연결 실패: ' + e.message }); }
   }
   if (p === '/api/kci' && req.method === 'GET') {
     if (!KCI_KEY) return send(res, 503, { error: '서버에 KCI_API_KEY 가 없습니다.' });

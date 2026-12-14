@@ -164,7 +164,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
         <details style="font-size: 14px; color: #5C5C57">
           <summary style="cursor: pointer">검색 설정 (선택)</summary>
           <div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 0 0; line-height: 1.6">
-            <span>검색은 OpenAlex(무료, 키 없이 하루 약 10번)를 씁니다. 더 자주 쓰려면 <a href="https://openalex.org/settings/api" target="_blank" rel="noopener">openalex.org</a>에서 이메일로 무료 키를 받아 아래에 넣으세요. 키는 이 브라우저에만 저장됩니다.</span>
+            <span>${v.oaOn ? '서버(Render)에 OpenAlex 키가 있어 서버를 거쳐 검색합니다(하루 약 80번). 서버가 응답하지 않으면 브라우저에서 직접 검색합니다.' : '검색은 OpenAlex(무료, 키 없이 하루 약 8번)를 씁니다.'} 이 브라우저에서만 따로 쓰려면 <a href="https://openalex.org/settings/api" target="_blank" rel="noopener">openalex.org</a>에서 이메일로 무료 키를 받아 아래에 넣으세요. 키는 이 브라우저에만 저장됩니다.</span>
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
               <input aria-label="OpenAlex 키" value=${v.oaKey} onInput=${v.onOaKey} placeholder="OpenAlex 키 (없어도 됨)" style="height: 40px; flex: 1 1 240px; padding: 0 10px; font-size: 14px; border: 1px solid #CFCFC8; border-radius: 8px" />
             </div>
@@ -641,6 +641,7 @@ function parseKeywords(text, rows) {
 // 국내 논문: 서버에 KCI_API_KEY 가 있으면 KCI를 먼저 쓰고, 없거나 실패하면 OpenAlex 한국어 논문으로 대신한다.
 const OA = 'https://api.openalex.org/works';
 const OA_SELECT = 'id,doi,title,publication_year,cited_by_count,authorships,primary_location,biblio,type,keywords,abstract_inverted_index';
+const OA_VIA = { server: false, fellBack: '' };
 const getOaKey = () => { try { return localStorage.getItem('openalexKey') || ''; } catch (e) { return ''; } };
 const splitTerm = (t) => {
   const [a, b] = String(t || '').split('/').map((s) => s.trim());
@@ -652,9 +653,14 @@ const oaPhrase = (s) => '"' + s.replace(/["|,:]/g, ' ').replace(/\s+/g, ' ').tri
 async function oaSearch(words, extra, n) {
   if (!words.length) return [];
   const filter = 'title_and_abstract.search:' + words.map(oaPhrase).join(' OR ') + ',' + extra;
+  const qs = 'filter=' + encodeURIComponent(filter) + '&sort=relevance_score:desc&per_page=' + n + '&select=' + OA_SELECT;
+  // 서버(Render)에 OPENALEX_API_KEY가 있으면 서버를 거쳐 검색, 실패하면 브라우저에서 직접
+  if (OA_VIA.server) {
+    try { const j = await api('/api/openalex?' + qs); return j.results || []; }
+    catch (e) { OA_VIA.server = false; OA_VIA.fellBack = e.message; }
+  }
   const key = getOaKey();
-  const url = OA + '?filter=' + encodeURIComponent(filter) + '&sort=relevance_score:desc&per_page=' + n + '&select=' + OA_SELECT + (key ? '&api_key=' + encodeURIComponent(key) : '');
-  const r = await fetch(url);
+  const r = await fetch(OA + '?' + qs + (key ? '&api_key=' + encodeURIComponent(key) : ''));
   if (r.status === 429) throw new Error('OpenAlex 오늘 무료 한도를 다 썼습니다. 내일 다시 하거나, 아래 "검색 설정"에 무료 OpenAlex 키를 넣으세요.');
   if (!r.ok) throw new Error('OpenAlex 응답 오류 ' + r.status);
   return (await r.json()).results || [];
@@ -810,7 +816,7 @@ class Component extends DCLogic {
     // 창을 닫거나 새로고침할 때 아직 저장 대기 중인 변경을 바로 저장
     window.addEventListener('pagehide', () => { if (this._saveT) { clearTimeout(this._saveT); this._saveT = null; this.saveWork(); } });
     if (!API_BASE) { this.setState({ server: 'none' }); return; }
-    api('/api/health').then((j) => this.setState({ server: 'ok', claudeOn: !!j.claude, kciOn: !!j.kci }), () => this.setState({ server: 'down' }));
+    api('/api/health').then((j) => { OA_VIA.server = !!j.openalex; this.setState({ server: 'ok', claudeOn: !!j.claude, kciOn: !!j.kci, oaOn: !!j.openalex }); }, () => this.setState({ server: 'down' }));
   }
   componentDidUpdate(pp, ps) {
     if (!WORK_FIELDS.some((k) => ps[k] !== this.state[k])) return;
@@ -1168,12 +1174,13 @@ class Component extends DCLogic {
     const topic = this.curTopic();
     const terms = this.sugg().terms;
     if (!topic && !terms.length) { this.setState({ srcNotice: '강의주제를 먼저 적어주세요.' }); return; }
+    OA_VIA.server = !!this.state.oaOn; OA_VIA.fellBack = '';
     this.setState({ srcBusy: true, srcNotice: '논문과 책을 찾는 중입니다… (강의주제: ' + (topic || '없음') + ')' });
     try {
       const r = await searchSources({ topic, terms, years: this.state.srcYears, ratio: this.state.srcRatio, q: this.state.q, kciOn: this.state.kciOn });
       const nDom = r.rows.filter((x) => x.side === 'dom').length, nIntl = r.rows.length - nDom;
       let msg = r.rows.length
-        ? r.fromY + '년 이후 자료 ' + r.rows.length + '건 (국내 ' + nDom + ', 국외 ' + nIntl + '). 국내·국외를 각각 질문과의 관련(높음→보통→낮음) 순으로, 같은 관련도 안에서는 피인용순으로 정렬해 번갈아 놓았습니다. 질문에 가장 맞는 자료를 미리 체크했고, 책은 논문 뒤에 둡니다. 국내 검색어: ' + (r.ko.join(', ') || '없음') + ' / 국외 검색어: ' + (r.en.join(', ') || '없음') + '. 국내 논문 출처: ' + (r.kci ? 'KCI' : 'OpenAlex 한국어 논문') + '.'
+        ? r.fromY + '년 이후 자료 ' + r.rows.length + '건 (국내 ' + nDom + ', 국외 ' + nIntl + '). 국내·국외를 각각 질문과의 관련(높음→보통→낮음) 순으로, 같은 관련도 안에서는 피인용순으로 정렬해 번갈아 놓았습니다. 질문에 가장 맞는 자료를 미리 체크했고, 책은 논문 뒤에 둡니다. 국내 검색어: ' + (r.ko.join(', ') || '없음') + ' / 국외 검색어: ' + (r.en.join(', ') || '없음') + '. 국내 논문 출처: ' + (r.kci ? 'KCI' : 'OpenAlex 한국어 논문') + '. 검색 경로: ' + (OA_VIA.server ? '서버(키 사용)' : '브라우저 직접' + (OA_VIA.fellBack ? ' (서버 실패: ' + OA_VIA.fellBack + ')' : '')) + '.'
         : '찾은 자료가 없습니다. 기간을 넓히거나 ① 단계의 검색어를 바꿔 보세요.';
       if (r.notes.length) msg += ' (일부 실패: ' + Array.from(new Set(r.notes)).join(' / ') + ')';
       this.setState({ srcRows: r.rows, srcSel: {}, srcNotice: msg });
@@ -1275,7 +1282,7 @@ class Component extends DCLogic {
         (this._done || ((s) => this.setState({ topic: 0, sugg: s })))(r, 'Claude의 답으로 오른쪽 제안을 채웠습니다.' + (miss.length ? ' (' + miss.join('·') + '은 찾지 못해 이전 값을 두었습니다.)' : ''));
         this.setState({ paste: '' });
       },
-      srcNotice: this.state.srcNotice, srcBusy: this.state.srcBusy, srcYears: this.state.srcYears, srcRatio: this.state.srcRatio, kciOn: this.state.kciOn, oaKey: this.state.oaKey,
+      srcNotice: this.state.srcNotice, srcBusy: this.state.srcBusy, srcYears: this.state.srcYears, srcRatio: this.state.srcRatio, kciOn: this.state.kciOn, oaOn: this.state.oaOn, oaKey: this.state.oaKey,
       periods: [3, 5, 10].map((n) => ({ n, label: '최근 ' + n + '년 (' + (new Date().getFullYear() - n) + '~)' })),
       onYears: (e) => this.setState({ srcYears: Number(e.target.value) || 5 }),
       onRatio: (e) => this.setState({ srcRatio: e.target.value }),

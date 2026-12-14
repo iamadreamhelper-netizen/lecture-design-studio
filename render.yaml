@@ -27,3 +27,5 @@ services:
         sync: false
       - key: KCI_API_KEY
         sync: false
+      - key: OPENALEX_API_KEY
+        sync: false
