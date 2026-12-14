@@ -55,6 +55,35 @@ async function suggestTopics(q, who, goal) {
 const KCI_KEY = process.env.KCI_API_KEY || '';
 // OpenAlex 무료 키(OPENALEX_API_KEY)가 있으면 화면 대신 서버가 OpenAlex를 호출한다 (키는 브라우저로 보내지 않음)
 const OA_KEY = process.env.OPENALEX_API_KEY || '';
+// 국내 책: 알라딘 Open API (무료 TTB 키, ALADIN_TTB_KEY). 피인용 정보는 없다
+const ALADIN_KEY = process.env.ALADIN_TTB_KEY || '';
+async function aladinSearch(q, fromY) {
+  const out = new Map();
+  for (const term of q.split('|').map((t) => t.trim()).filter(Boolean).slice(0, 4)) {
+    const u = new URL('https://www.aladin.co.kr/ttb/api/ItemSearch.aspx');
+    Object.entries({ ttbkey: ALADIN_KEY, Query: term, QueryType: 'Keyword', SearchTarget: 'Book', MaxResults: '20', start: '1', Sort: 'Accuracy', output: 'js', Version: '20131101' })
+      .forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error('알라딘 응답 오류 ' + r.status);
+    const txt = (await r.text()).trim().replace(/;\s*$/, '');
+    let j; try { j = JSON.parse(txt); } catch { throw new Error('알라딘 응답을 읽지 못했습니다'); }
+    if (j.errorCode) throw new Error('알라딘: ' + (j.errorMessage || j.errorCode));
+    for (const it of j.item || []) {
+      const year = Number(String(it.pubDate || '').slice(0, 4)) || null;
+      if (year && year < fromY) continue;
+      const people = String(it.author || '').split(',').map((a) => a.trim()).filter(Boolean);
+      const main = people.filter((a) => /\((지은이|엮은이|저자|글)\)/.test(a));
+      const authors = (main.length ? main : people).map((a) => a.replace(/\s*\(.*?\)\s*/g, '').trim()).filter(Boolean).slice(0, 25);
+      const isbn = it.isbn13 || it.isbn || '';
+      out.set(isbn || it.itemId, {
+        id: 'aladin:' + (isbn || it.itemId), side: 'dom', kind: 'book', db: '알라딘', title: String(it.title || '').trim(), year,
+        authors, publisher: it.publisher || '', isbn, doi: '', link: it.link || '', cites: null,
+        kw: String(it.categoryName || '').split('>').slice(-2).join(', '), abs: (it.description || '') + ' ' + (it.categoryName || ''),
+      });
+    }
+  }
+  return [...out.values()];
+}
 const xmlDecode = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
 const tagAll = (x, names) => { for (const n of names) { const m = [...x.matchAll(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'g'))].map((a) => xmlDecode(a[1])).filter(Boolean); if (m.length) return m; } return []; };
@@ -180,7 +209,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const p = new URL(req.url, 'http://x').pathname;
 
-  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude, kci: !!KCI_KEY, openalex: !!OA_KEY });
+  if (p === '/api/health') return send(res, 200, { ok: true, needsCode: !!ACCESS_CODE, storage: STORAGE, claude: !!claude, kci: !!KCI_KEY, openalex: !!OA_KEY, books: !!ALADIN_KEY });
   if (p.startsWith('/api/') && !codeOk(req)) return send(res, 401, { error: '접근 코드가 맞지 않습니다.' });
 
   if (p === '/api/suggest' && req.method === 'POST') {
@@ -210,6 +239,15 @@ async function handle(req, res) {
       res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(r.ok ? body : JSON.stringify({ error: 'OpenAlex 응답 오류 ' + r.status + (r.status === 429 ? ' (오늘 한도 초과)' : '') }));
     } catch (e) { return send(res, 502, { error: 'OpenAlex 연결 실패: ' + e.message }); }
+  }
+  if (p === '/api/books' && req.method === 'GET') {
+    if (!ALADIN_KEY) return send(res, 503, { error: '서버에 ALADIN_TTB_KEY 가 없습니다.' });
+    const u = new URL(req.url, 'http://x');
+    const q = clip(u.searchParams.get('q'), 300).trim();
+    const fromY = Math.max(1950, Math.min(2100, Number(u.searchParams.get('from')) || new Date().getFullYear() - 5));
+    if (!q) return send(res, 400, { error: '검색어가 비어 있습니다.' });
+    try { return send(res, 200, await aladinSearch(q, fromY)); }
+    catch (e) { console.error('books:', e.message); return send(res, 502, { error: e.message }); }
   }
   if (p === '/api/kci' && req.method === 'GET') {
     if (!KCI_KEY) return send(res, 503, { error: '서버에 KCI_API_KEY 가 없습니다.' });
