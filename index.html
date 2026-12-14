@@ -114,6 +114,8 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
           ${(v.topics||[]).map((t) => html`
             <button onClick=${t.pick} aria-pressed=${t.on} style=${t.style}>${t.name}</button>
           `)}
+          <label for="topic-own" style="font-size: 13px; color: #5C5C57">또는 주제를 직접 입력·수정</label>
+          <input id="topic-own" value=${v.topicName} onInput=${v.onTopic} placeholder="예: 성인 학습자를 위한 문해력 수업" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
           <div style="font-size: 13px; font-weight: 500; color: #5C5C57; margin-top: 4px">찾아볼 이론 방향</div>
           <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8">
             ${v.theories.map((t) => html`<li>${t}</li>`)}
@@ -134,7 +136,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
         <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
           <div style="display: flex; flex-direction: column; gap: 6px; flex: 3 1 280px">
             <label for="topic" style="font-size: 13px; font-weight: 500">강의주제</label>
-            <input id="topic" value=${v.topicName} readOnly style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
+            <input id="topic" value=${v.topicName} onInput=${v.onTopic} placeholder="강의주제를 직접 적거나 고쳐 쓰세요" style="height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #CFCFC8; border-radius: 8px" />
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 140px">
             <label for="period" style="font-size: 13px; font-weight: 500">기간</label>
@@ -538,7 +540,7 @@ class Component extends DCLogic {
   }
   constructor(props) {
     super(props);
-    this.state = { screen: 0, topic: 0, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
+    this.state = { screen: 0, topic: 0, topicText: null, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
       { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
       { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
       { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
@@ -798,9 +800,9 @@ class Component extends DCLogic {
       mapNodes, mapLines, zoomBoxStyle, zoomMapStyle, zoomPct: Math.round(zoom * 100), setMapBox: this.setMapBox,
       zoomIn: () => this.setState({ zoom: clampZoom(this.state.zoom * 1.1) }), zoomOut: () => this.setState({ zoom: clampZoom(this.state.zoom * 0.9) }), zoomReset: () => this.setState({ zoom: 1 }), selLabel: selNode.label, ndraft: this.state.ndraft, onNDraft, onNEnter, addChild,
       topics: this.sugg().topics.map((name, i) => ({
-        name, on: this.state.topic === i ? 'true' : 'false',
-        pick: () => this.setState({ topic: i }),
-        style: 'text-align: left; min-height: 44px; padding: 10px 14px; font-size: 15px; border-radius: 8px; color: #1A1A1A; ' + (this.state.topic === i ? 'background: #E6EEFC; border: 2px solid #1D4ED8; font-weight: 700' : 'background: #FFFFFF; border: 1px solid #CFCFC8')
+        name, on: this.state.topic === i && this.state.topicText === null ? 'true' : 'false',
+        pick: () => this.setState({ topic: i, topicText: null }),
+        style: 'text-align: left; min-height: 44px; padding: 10px 14px; font-size: 15px; border-radius: 8px; color: #1A1A1A; ' + (this.state.topic === i && this.state.topicText === null ? 'background: #E6EEFC; border: 2px solid #1D4ED8; font-weight: 700' : 'background: #FFFFFF; border: 1px solid #CFCFC8')
       })),
       show0: sc === 0, showQ: sc !== 0, go0: go(0), go1: go(1),
       draft: this.state.draft, draftSrc: this.state.draftSrc, onDraft, onDraftSrc, onEnter, addKw,
@@ -847,7 +849,8 @@ class Component extends DCLogic {
       q: this.state.q, who: this.state.who, goal: this.state.goal,
       onQ: (e) => this.setState({ q: e.target.value }), onWho: (e) => this.setState({ who: e.target.value }), onGoal: (e) => this.setState({ goal: e.target.value }),
       qShort: (() => { const t = this.state.q.trim() || '(질문을 적어주세요)'; return t.length > 90 ? t.slice(0, 90) + '…' : t; })(),
-      topicName: this.sugg().topics[this.state.topic] || this.sugg().topics[0],
+      topicName: this.state.topicText !== null ? this.state.topicText : (this.sugg().topics[this.state.topic] || this.sugg().topics[0]),
+      onTopic: (e) => this.setState({ topicText: e.target.value }),
       theories: this.sugg().theories, terms: this.sugg().terms,
       suggestLabel: this.state.suggBusy ? '제안 만드는 중…' : 'Claude에게 주제 제안 받기',
       suggNotice: this.state.suggNotice,
@@ -857,7 +860,7 @@ class Component extends DCLogic {
         const done = (sugg, note) => {
           const cur = this.sugg();
           const merged = { topics: sugg.topics.length ? sugg.topics : cur.topics, theories: sugg.theories.length ? sugg.theories : cur.theories, terms: sugg.terms.length ? sugg.terms : cur.terms };
-          this.setState({ suggBusy: false, topic: 0, sugg: merged, suggNotice: note });
+          this.setState({ suggBusy: false, topic: 0, topicText: null, sugg: merged, suggNotice: note });
           // 좁은 화면에서는 제안 칸이 아래로 내려가므로 결과가 보이게 옮긴다
           setTimeout(() => { const a = document.querySelector('aside'); if (a && a.getBoundingClientRect().top > innerHeight - 80) a.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
         };
@@ -896,7 +899,7 @@ class Component extends DCLogic {
         this.setState({ paste: '' });
       },
       srcNotice: this.state.srcNotice,
-      findSources: () => this.setState({ srcNotice: '아래 목록은 예시입니다. 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 검색어: ' + this.sugg().terms.join(', ') }),
+      findSources: () => { const t = (this.state.topicText !== null ? this.state.topicText : (this.sugg().topics[this.state.topic] || '')).trim(); this.setState({ srcNotice: '아래 목록은 예시입니다. 실제 검색(국외 OpenAlex, 국내 KCI)은 다음 구현 단계에서 연결합니다. 강의주제: ' + (t || '(비어 있음)') + ' / 검색어: ' + this.sugg().terms.join(', ') }); },
       askGroups: () => this.setState({ mapNotice: '묶음 제안은 서버에 Claude API 키를 연결한 뒤 동작합니다. 지금은 노드를 선택하고 하위 노드를 직접 추가해 묶어 주세요.' })
     };
   }
