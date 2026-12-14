@@ -168,6 +168,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
             <div style="display: flex; gap: 8px; flex-wrap: wrap">
               <input aria-label="OpenAlex 키" value=${v.oaKey} onInput=${v.onOaKey} placeholder="OpenAlex 키 (없어도 됨)" style="height: 40px; flex: 1 1 240px; padding: 0 10px; font-size: 14px; border: 1px solid #CFCFC8; border-radius: 8px" />
             </div>
+            <span>책: 국외는 OpenAlex와 Open Library(무료, 키 없음)에서 찾습니다. 국내 책은 ${v.booksOn ? '서버의 알라딘 키로 알라딘에서 찾습니다.' : '알라딘 무료 키(TTB 키)를 Render 설정에 ALADIN_TTB_KEY 로 넣으면 알라딘에서 찾습니다. 지금은 OpenAlex에 있는 몇 권만 나옵니다.'} 책은 피인용 정보가 없는 경우가 많아 관련도와 출판 연도로 정렬합니다.</span>
             <span>국내 논문: ${v.kciOn ? '서버에 KCI 키가 있어 KCI에서 먼저 찾습니다.' : 'KCI 키가 없어 OpenAlex에 있는 한국어 논문을 찾습니다. KCI를 쓰려면 KCI 오픈API(무료) 키를 받아 Render 서버 설정에 KCI_API_KEY 로 넣으면 됩니다.'}</span>
           </div>
         </details>
@@ -179,7 +180,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
                 <th style="padding: 12px 16px; font-weight: 500">선택</th>
                 <th style="padding: 12px 16px; font-weight: 500">구분</th>
                 <th style="padding: 12px 16px; font-weight: 500">서지정보 (APA)</th>
-                <th style="padding: 12px 16px; font-weight: 500">DOI / 링크</th>
+                <th style="padding: 12px 16px; font-weight: 500">DOI / ISBN</th>
                 <th style="padding: 12px 16px; font-weight: 500">피인용 (연평균)</th>
                 <th style="padding: 12px 16px; font-weight: 500">질문과의 관련</th>
                 <th style="padding: 12px 16px; font-weight: 500">관련 키워드</th>
@@ -192,7 +193,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
                   <td style="padding: 12px 16px; white-space: nowrap"><span style=${r.tagStyle}>${r.tag}</span></td>
                   <td style="padding: 12px 16px; line-height: 1.5">${r.cite}</td>
                   <td style="padding: 12px 16px; color: #5C5C57; word-break: break-all"><a href=${r.link} target="_blank" rel="noopener">${r.idText}</a></td>
-                  <td style="padding: 12px 16px; color: #5C5C57; white-space: nowrap">${r.cites} (${r.perYear}/년) · ${r.db}</td>
+                  <td style="padding: 12px 16px; color: #5C5C57; white-space: nowrap">${r.citeText}</td>
                   <td style="padding: 12px 16px">${r.rel}</td>
                   <td style="padding: 12px 16px; color: #5C5C57">${r.kw}</td>
                 </tr>
@@ -744,15 +745,38 @@ function interleave(dom, intl, a, b) {
   }
   return out;
 }
+// 국외 책: Open Library (무료, 키 없음). 피인용 정보는 없고 ISBN·출판사를 준다
+const htmlDecode = (s) => String(s || '').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(n)).replace(/&amp;/g, '&');
+async function olSearch(words, fromY, toY, n) {
+  if (!words.length) return [];
+  const q = '(' + words.map(oaPhrase).join(' OR ') + ') first_publish_year:[' + fromY + ' TO ' + toY + '] language:eng';
+  const r = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&limit=' + n + '&fields=key,title,subtitle,author_name,first_publish_year,publisher,isbn,subject');
+  if (!r.ok) throw new Error('Open Library 응답 오류 ' + r.status);
+  return ((await r.json()).docs || []).map((d) => ({
+    id: 'ol:' + d.key, side: 'intl', kind: 'book', db: 'Open Library',
+    title: htmlDecode(d.title) + (d.subtitle ? ': ' + htmlDecode(d.subtitle) : ''), year: d.first_publish_year,
+    authors: (d.author_name || []).slice(0, 25).map(htmlDecode), publisher: htmlDecode((d.publisher || [])[0] || ''),
+    isbn: (d.isbn || []).find((x) => x.length === 13) || (d.isbn || [])[0] || '', doi: '',
+    link: 'https://openlibrary.org' + d.key, cites: null,
+    kw: (d.subject || []).slice(0, 3).join(', '), abs: (d.subject || []).join(' ')
+  }));
+}
+const normTitle = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '');
+// 같은 책이 두 곳에서 나오면 하나로 (OpenAlex 피인용 + Open Library ISBN)
+function mergeBooks(L) {
+  const m = new Map();
+  L.forEach((x) => { const k = normTitle(x.title).slice(0, 40); const o = m.get(k); if (!o) m.set(k, x); else m.set(k, { ...o, isbn: o.isbn || x.isbn, cites: o.cites != null ? o.cites : x.cites, publisher: o.publisher || x.publisher, kw: o.kw || x.kw }); });
+  return [...m.values()];
+}
 const RATIOS = { '1:1': [1, 1], '1:2': [1, 2], '2:1': [2, 1], 'dom': [1, 0], 'intl': [0, 1] };
-async function searchSources({ topic, terms, years, ratio, q, kciOn }) {
+async function searchSources({ topic, terms, years, ratio, q, kciOn, booksOn }) {
   const nowY = new Date().getFullYear(), fromY = nowY - years;
   const split = terms.map(splitTerm);
   const ko = Array.from(new Set(split.map((s) => s.ko).concat(/[가-힣]/.test(topic) ? [topic] : []).filter(Boolean)));
   const en = Array.from(new Set(split.map((s) => s.en).concat(topic && !/[가-힣]/.test(topic) ? [topic] : []).filter(Boolean)));
   const [a, b] = RATIOS[ratio] || [1, 1];
   const date = 'from_publication_date:' + fromY + '-01-01';
-  const notes = [], P = 10, B = 3;
+  const notes = [], P = 10, B = 5;
   const safe = (p, label) => p.catch((e) => { notes.push(label + ': ' + e.message); return []; });
   let kciRows = null;
   if (a && kciOn && ko.length) {
@@ -768,6 +792,11 @@ async function searchSources({ topic, terms, years, ratio, q, kciOn }) {
     a ? safe(oaSearch(ko, 'language:ko,type:book,' + date, 10), '국내 책') : [],
     b ? safe(oaSearch(en, 'language:en,type:book,' + date, 10), '국외 책') : []
   ]);
+  // 책 추가 출처: 국외 Open Library(키 없음), 국내 알라딘(서버에 ALADIN_TTB_KEY 있을 때)
+  const [olB, alB] = await Promise.all([
+    b ? safe(olSearch(en, fromY, nowY, 15), '국외 책(Open Library)') : [],
+    a && booksOn && ko.length ? safe(api('/api/books?q=' + encodeURIComponent(ko.join('|')) + '&from=' + fromY), '국내 책(알라딘)') : []
+  ]);
   // 국내: 질문 단어 + 한국어 검색어, 국외: 영어 검색어와 그 낱말 (질문이 한국어라 영어 초록과는 직접 비교 불가)
   const koWords = qWords(q + ' ' + topic);
   const enWords = Array.from(new Set(en.flatMap((t) => t.toLowerCase().split(/[^a-z0-9-]+/)).filter((w) => w.length >= 3 && !ENSTOP.has(w))));
@@ -775,15 +804,16 @@ async function searchSources({ topic, terms, years, ratio, q, kciOn }) {
     const age = Math.max(1, nowY - (w.year || nowY) + 1);
     const { abs, ...rest } = w;
     const r = w.side === 'dom' ? relation(w.title, abs, ko, koWords) : relation(w.title, abs, en, enWords);
-    return { ...rest, cite: apaCite(w), perYear: Math.round((w.cites / age) * 10) / 10, ...r };
+    return { ...rest, cite: apaCite(w), perYear: w.cites == null ? null : Math.round((w.cites / age) * 10) / 10, ...r };
   };
   // 1순위 질문과의 관련(높음·보통·낮음), 2순위 피인용
-  const rank = (L, n) => L.map(fin).sort((x, y) => (y.tier - x.tier) || (y.cites - x.cites) || (y.score - x.score)).slice(0, n);
+  const c = (x) => (x.cites == null ? -1 : x.cites);
+  const rank = (L, n) => L.map(fin).sort((x, y) => (y.tier - x.tier) || (c(y) - c(x)) || (y.score - x.score) || ((y.year || 0) - (x.year || 0))).slice(0, n);
   const dedupe = (L) => { const m = new Map(); L.forEach((x) => m.set(x.id, x)); return [...m.values()]; };
   const dp = rank(kciRows || domP.map((x) => fromOpenAlex(x, 'dom', 'paper')), P);
   const ip = rank(intlP.map((x) => fromOpenAlex(x, 'intl', 'paper')), P);
-  const db = rank(dedupe(domB.map((x) => fromOpenAlex(x, 'dom', 'book'))), B);
-  const ib = rank(dedupe(intlB.map((x) => fromOpenAlex(x, 'intl', 'book'))), B);
+  const db = rank(mergeBooks(dedupe(domB.map((x) => fromOpenAlex(x, 'dom', 'book'))).concat(Array.isArray(alB) ? alB : [])), B);
+  const ib = rank(mergeBooks(dedupe(intlB.map((x) => fromOpenAlex(x, 'intl', 'book'))).concat(olB)), B);
   // 기본 체크: 각 묶음에서 가장 높은 관련도 단계의 자료 (국외는 한국어 질문과 직접 비교가 안 되어 '보통'이 최고일 수 있음)
   // 묶음마다 최고 관련도 자료 중 앞쪽(논문 5건, 책 2건)만 체크
   [[dp, 5], [ip, 5], [db, 2], [ib, 2]].forEach(([L, n]) => { const top = Math.max(0, ...L.map((x) => x.tier)); let c = 0; L.forEach((x) => { x.pick = x.tier === top && x.tier >= 2 && c++ < n; }); });
@@ -816,7 +846,7 @@ class Component extends DCLogic {
     // 창을 닫거나 새로고침할 때 아직 저장 대기 중인 변경을 바로 저장
     window.addEventListener('pagehide', () => { if (this._saveT) { clearTimeout(this._saveT); this._saveT = null; this.saveWork(); } });
     if (!API_BASE) { this.setState({ server: 'none' }); return; }
-    api('/api/health').then((j) => { OA_VIA.server = !!j.openalex; this.setState({ server: 'ok', claudeOn: !!j.claude, kciOn: !!j.kci, oaOn: !!j.openalex }); }, () => this.setState({ server: 'down' }));
+    api('/api/health').then((j) => { OA_VIA.server = !!j.openalex; this.setState({ server: 'ok', claudeOn: !!j.claude, kciOn: !!j.kci, oaOn: !!j.openalex, booksOn: !!j.books }); }, () => this.setState({ server: 'down' }));
   }
   componentDidUpdate(pp, ps) {
     if (!WORK_FIELDS.some((k) => ps[k] !== this.state[k])) return;
@@ -882,7 +912,8 @@ class Component extends DCLogic {
     const sources = (this.state.srcRows || []).map((r) => ({
       ...r,
       tag: (r.side === 'dom' ? '국내 ' : '국외 ') + (r.kind === 'book' ? '책' : '논문'), tagStyle: r.side === 'dom' ? dom : intl,
-      idText: r.doi ? r.doi.replace('https://doi.org/', 'DOI ') : 'OpenAlex 보기',
+      idText: r.doi ? r.doi.replace('https://doi.org/', 'DOI ') : r.isbn ? 'ISBN ' + r.isbn : (r.db + ' 보기'),
+      citeText: r.cites == null ? '피인용 정보 없음 · ' + r.db : r.cites + ' (' + r.perYear + '/년) · ' + r.db,
       on: srcOn(r, srcSel),
       toggle: () => this.setState({ srcSel: { ...this.state.srcSel, [r.id]: !srcOn(r, this.state.srcSel) } })
     }));
@@ -1177,7 +1208,7 @@ class Component extends DCLogic {
     OA_VIA.server = !!this.state.oaOn; OA_VIA.fellBack = '';
     this.setState({ srcBusy: true, srcNotice: '논문과 책을 찾는 중입니다… (강의주제: ' + (topic || '없음') + ')' });
     try {
-      const r = await searchSources({ topic, terms, years: this.state.srcYears, ratio: this.state.srcRatio, q: this.state.q, kciOn: this.state.kciOn });
+      const r = await searchSources({ topic, terms, years: this.state.srcYears, ratio: this.state.srcRatio, q: this.state.q, kciOn: this.state.kciOn, booksOn: this.state.booksOn });
       const nDom = r.rows.filter((x) => x.side === 'dom').length, nIntl = r.rows.length - nDom;
       let msg = r.rows.length
         ? r.fromY + '년 이후 자료 ' + r.rows.length + '건 (국내 ' + nDom + ', 국외 ' + nIntl + '). 국내·국외를 각각 질문과의 관련(높음→보통→낮음) 순으로, 같은 관련도 안에서는 피인용순으로 정렬해 번갈아 놓았습니다. 질문에 가장 맞는 자료를 미리 체크했고, 책은 논문 뒤에 둡니다. 국내 검색어: ' + (r.ko.join(', ') || '없음') + ' / 국외 검색어: ' + (r.en.join(', ') || '없음') + '. 국내 논문 출처: ' + (r.kci ? 'KCI' : 'OpenAlex 한국어 논문') + '. 검색 경로: ' + (OA_VIA.server ? '서버(키 사용)' : '브라우저 직접' + (OA_VIA.fellBack ? ' (서버 실패: ' + OA_VIA.fellBack + ')' : '')) + '.'
@@ -1282,7 +1313,7 @@ class Component extends DCLogic {
         (this._done || ((s) => this.setState({ topic: 0, sugg: s })))(r, 'Claude의 답으로 오른쪽 제안을 채웠습니다.' + (miss.length ? ' (' + miss.join('·') + '은 찾지 못해 이전 값을 두었습니다.)' : ''));
         this.setState({ paste: '' });
       },
-      srcNotice: this.state.srcNotice, srcBusy: this.state.srcBusy, srcYears: this.state.srcYears, srcRatio: this.state.srcRatio, kciOn: this.state.kciOn, oaOn: this.state.oaOn, oaKey: this.state.oaKey,
+      srcNotice: this.state.srcNotice, srcBusy: this.state.srcBusy, srcYears: this.state.srcYears, srcRatio: this.state.srcRatio, kciOn: this.state.kciOn, booksOn: this.state.booksOn, oaOn: this.state.oaOn, oaKey: this.state.oaKey,
       periods: [3, 5, 10].map((n) => ({ n, label: '최근 ' + n + '년 (' + (new Date().getFullYear() - n) + '~)' })),
       onYears: (e) => this.setState({ srcYears: Number(e.target.value) || 5 }),
       onRatio: (e) => this.setState({ srcRatio: e.target.value }),
