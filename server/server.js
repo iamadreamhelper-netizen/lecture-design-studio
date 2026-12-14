@@ -84,7 +84,7 @@ async function kciSearch(q, fromY) {
         link: tag1(x, ['url']) || (doi ? 'https://doi.org/' + doi : ''),
         cites: Number(tag1(x, ['citation-count', 'citationCount', 'citation'])) || 0,
         kw: tagAll(x, ['keyword']).slice(0, 3).join(', '),
-        text: title + ' ' + tag1(x, ['abstract']),
+        abs: tag1(x, ['abstract']),
       });
     }
   }
