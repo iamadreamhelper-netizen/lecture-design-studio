@@ -136,7 +136,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
       <section style="display: flex; flex-direction: column; gap: 20px">
         <div>
           <h2 style="margin: 0 0 6px; font-size: 24px">② 주제와 이론 자료</h2>
-          <p style="margin: 0; font-size: 15px; color: #5C5C57">질문에서 나온 검색어로 논문과 발행된 책만 찾습니다. 최근 자료를 피인용순으로 정렬하고 국내와 국외를 번갈아 보여줍니다.</p>
+          <p style="margin: 0; font-size: 15px; color: #5C5C57">질문에서 나온 검색어로 논문과 발행된 책만 찾습니다. 질문에 맞는 자료를 먼저, 같은 수준에서는 피인용 많은 순으로 국내와 국외를 번갈아 보여줍니다.</p>
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px">
           <div style="display: flex; flex-direction: column; gap: 6px; flex: 3 1 280px">
@@ -211,7 +211,32 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
         <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
           <div>
             <h2 style="margin: 0 0 6px; font-size: 24px">③ 키워드 의논</h2>
-            <p style="margin: 0; font-size: 15px; color: #5C5C57">Claude가 선택한 자료에서 후보를 먼저 제시했습니다. 눌러서 확정하거나 해제하고, 필요한 키워드는 직접 추가하세요. 확정 ${v.pickedCount}개</p>
+            <p style="margin: 0; font-size: 15px; color: #5C5C57">선택한 자료에서 나온 후보입니다. 눌러서 확정하거나 해제하고, 필요한 키워드는 직접 추가하세요. 확정 ${v.pickedCount}개</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <button onClick=${v.askKw} disabled=${v.kwBusy} style="height: 40px; padding: 0 18px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">${v.kwBusy ? '받는 중…' : 'Claude에게 키워드 받기'}</button>
+              <span style="font-size: 13px; color: #5C5C57">선택한 자료의 서지정보와 키워드를 Claude에게 보내 질문에 맞는 한국어 후보를 받습니다.</span>
+            </div>
+            ${v.kwNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.kwNotice}</p>` : null}
+            ${v.kwManual ? html`
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed #1D4ED8; border-radius: 8px; background: #F5F8FF">
+                <div style="font-size: 14px; line-height: 1.7">
+                  <b>반자동 방식</b> (Claude Pro 안에서, 추가 비용 없음)<br />
+                  1. 요청문이 복사되고 claude.ai가 새 탭으로 열렸습니다. 입력창에 붙여 넣고(Ctrl+V) 보내세요.<br />
+                  2. Claude의 답 전체를 복사해 아래 칸에 붙여 넣고 '키워드 채우기'를 누르세요.
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button onClick=${v.copyKwPrompt} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">요청문 다시 복사</button>
+                  <button onClick=${v.openClaudeKw} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">claude.ai 다시 열기</button>
+                  <button onClick=${v.showKwPrompt} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; color: #1A1A1A; border-radius: 8px">요청문 보기</button>
+                </div>
+                ${v.kwPromptShown ? html`<textarea readOnly rows="8" value=${v.kwPromptText} onFocus=${(e) => e.target.select()} style="padding: 8px 10px; font-size: 13px; line-height: 1.5; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px"></textarea>` : null}
+                <label for="kwPaste" style="font-size: 13px; font-weight: 500">답 붙여넣기</label>
+                <textarea id="kwPaste" rows="5" value=${v.kwPaste} onInput=${v.onKwPaste} placeholder="Claude의 답을 여기에 붙여 넣으세요" style="padding: 8px 10px; font-size: 14px; line-height: 1.5; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px"></textarea>
+                <button onClick=${v.applyKwPaste} style="align-self: flex-start; height: 40px; padding: 0 18px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">키워드 채우기</button>
+              </div>
+            ` : null}
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 16px">
             <div style="display: flex; flex-direction: column; gap: 6px; flex: 2 1 220px">
@@ -549,6 +574,68 @@ function parseSuggestion(text) {
 }
 const CLAUDE_URL = 'https://claude.ai/new';
 
+// ---- ③ 키워드: 선택한 자료로 후보 만들기 ----
+const srcOn = (r, sel) => (r.id in sel ? sel[r.id] : (r.pick !== undefined ? r.pick : r.tier === undefined || r.tier === 3));
+const srcLabel = (r) => {
+  const au = r.authors || [], a = String(au[0] || '').trim();
+  const who = a ? (/[가-힣]/.test(a) ? a : a.split(/\s+/).pop()) : String(r.title || '').slice(0, 12);
+  return who + (au.length > 1 ? ' 외' : '') + ' (' + (r.year || 'n.d.') + ')';
+};
+const EXAMPLE_KW = [
+  ['정보 평가', '예시'], ['비판적 사고', '예시'], ['디지털 시민성', '예시'], ['미디어 리터러시', '예시'],
+  ['디지털 격차', '예시'], ['알고리즘 이해', '예시'], ['생성형 AI 활용', '예시'], ['개인정보 보호', '예시'],
+  ['저작권', '예시'], ['협업 도구', '예시']
+];
+// 자료에 붙은 키워드를 세어 자주 나온 순으로 기본 후보를 만든다
+function kwFromSources(rows) {
+  const m = new Map();
+  rows.forEach((r) => String(r.kw || '').split(',').map((s) => s.trim()).filter(Boolean).forEach((k) => {
+    const key = k.toLowerCase(), e = m.get(key) || { word: k, n: 0, srcs: [] };
+    e.n++; const l = srcLabel(r); if (e.srcs.length < 2 && !e.srcs.includes(l)) e.srcs.push(l); m.set(key, e);
+  }));
+  return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 14).map((e) => [e.word, e.srcs.join(', ')]);
+}
+function buildKwPrompt(q, topic, rows) {
+  return [
+    '나는 교사이고 강의를 설계하고 있어. 아래 질문과 강의주제에 맞춰, 내가 고른 자료에서 강의 핵심 키워드를 뽑아 줘.',
+    '',
+    '- 핵심 질문이나 배경: ' + q,
+    '- 강의주제: ' + (topic || '(미입력)'),
+    '',
+    '고른 자료:',
+    ...rows.map((r, i) => '[' + (i + 1) + '] ' + r.cite + (r.kw ? ' / 자료 키워드: ' + r.kw : '')),
+    '',
+    '조건: 키워드 10~12개, 한국어 짧은 명사구, 질문에 답하는 데 쓸모 있는 순서로. 각 키워드에 근거 자료 번호를 붙여 줘.',
+    '설명 없이 아래 JSON 형식 하나로만 답해 줘.',
+    '{"keywords": [{"word": "", "source": "[1]"}]}'
+  ].join('\n');
+}
+const kwSrcText = (s, rows) => String(s || '').replace(/\[?(\d+)\]?/g, (all, n) => (rows[n - 1] ? srcLabel(rows[n - 1]) : all)).trim();
+function parseKeywords(text, rows) {
+  text = String(text || '');
+  const out = [];
+  const m = text.match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      const j = JSON.parse(m[0]);
+      (Array.isArray(j.keywords) ? j.keywords : []).forEach((k) => {
+        if (typeof k === 'string') out.push([k.trim(), 'Claude 제안']);
+        else if (k && k.word) out.push([String(k.word).trim(), kwSrcText(k.source || k.sources, rows) || 'Claude 제안']);
+      });
+    } catch (e) {}
+  }
+  if (!out.length) {
+    text.split(/\r?\n/).forEach((line) => {
+      const t = line.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
+      if (!t || t.length > 80 || /[{}]/.test(t)) return;
+      const mm = t.match(/^(.+?)\s*(?:[-–:—(]\s*(.*?)\)?)?$/);
+      if (mm && mm[1] && mm[1].length <= 30) out.push([mm[1].trim(), kwSrcText(mm[2], rows) || 'Claude 제안']);
+    });
+  }
+  const seen = new Set();
+  return out.filter(([w]) => w && !seen.has(w) && seen.add(w)).slice(0, 16);
+}
+
 // ---- 이론 자료 실제 검색 ----
 // 국외·국내 논문과 책: OpenAlex (키 없이 브라우저에서 바로 동작, 무료 공유 한도 하루 약 $0.10, 요청당 $0.001, 자료 찾기 1번에 약 10요청)
 // 국내 논문: 서버에 KCI_API_KEY 가 있으면 KCI를 먼저 쓰고, 없거나 실패하면 OpenAlex 한국어 논문으로 대신한다.
@@ -566,7 +653,7 @@ async function oaSearch(words, extra, n) {
   if (!words.length) return [];
   const filter = 'title_and_abstract.search:' + words.map(oaPhrase).join(' OR ') + ',' + extra;
   const key = getOaKey();
-  const url = OA + '?filter=' + encodeURIComponent(filter) + '&sort=cited_by_count:desc&per_page=' + n + '&select=' + OA_SELECT + (key ? '&api_key=' + encodeURIComponent(key) : '');
+  const url = OA + '?filter=' + encodeURIComponent(filter) + '&sort=relevance_score:desc&per_page=' + n + '&select=' + OA_SELECT + (key ? '&api_key=' + encodeURIComponent(key) : '');
   const r = await fetch(url);
   if (r.status === 429) throw new Error('OpenAlex 오늘 무료 한도를 다 썼습니다. 내일 다시 하거나, 아래 "검색 설정"에 무료 OpenAlex 키를 넣으세요.');
   if (!r.ok) throw new Error('OpenAlex 응답 오류 ' + r.status);
@@ -607,19 +694,26 @@ function apaCite(w) {
   return s;
 }
 // 질문에서 뜻 있는 단어만 뽑기 (조사·어미를 대충 떼어냄)
-const STOP = new Set(['스스로', '학생', '학생들', '어떻게', '하면', '그대로', '있을까', '경우가', '많고', '없이', '하는', '있는', '것을', '위한', '대한', 'the', 'and', 'for', 'with', 'how', 'what']);
+const STOP = new Set(['스스로', '학생', '학생들', '교육', '연구', '확인', '분석', '영향', '방법', '수업', '어떻게', '하면', '그대로', '있을까', '경우가', '많고', '없이', '하는', '있는', '것을', '위한', '대한', 'the', 'and', 'for', 'with', 'how', 'what']);
 const qWords = (q) => Array.from(new Set(String(q || '').split(/[^가-힣A-Za-z0-9]+/)
   .filter((w) => !STOP.has(w))
   .map((w) => w.replace(/(으로|에서|에게|하게|하고|해야|한다|이다|들이|들은|들을|은|는|이|가|을|를|에|의|로|와|과|도|들)$/, ''))
   .filter((w) => w.length >= 2 && !STOP.has(w.toLowerCase()))));
-function relation(text, terms, words) {
-  const t = text.toLowerCase();
-  const hitT = terms.filter((x) => x && t.includes(x.toLowerCase()));
-  const hitW = words.filter((x) => t.includes(x.toLowerCase())).slice(0, 4);
-  const parts = [];
-  if (hitT.length) parts.push('검색어 「' + hitT.join(', ') + '」 다룸');
-  if (hitW.length) parts.push('질문 단어 일치: ' + hitW.join(', '));
-  return parts.length ? parts.join(' · ') : '제목·초록에 질문 단어 없음 (주변 주제일 수 있음)';
+// 질문과의 관련도: 검색어(구)와 질문 단어가 제목에 나오면 크게, 초록에 나오면 작게 더한다
+const ENSTOP = new Set(['and', 'the', 'for', 'with', 'of', 'in', 'to', 'on', 'education', 'learning', 'study']);
+function relation(title, abs, terms, words) {
+  const ti = String(title || '').toLowerCase(), ab = String(abs || '').toLowerCase();
+  let score = 0;
+  const hitT = [], hitW = [];
+  terms.forEach((x) => { const k = x.toLowerCase(); if (!k) return; if (ti.includes(k)) { score += 4; hitT.push(x); } else if (ab.includes(k)) { score += 2; hitT.push(x); } });
+  const inHit = (k) => hitT.some((t) => t.toLowerCase().includes(k));
+  words.forEach((x) => { const k = x.toLowerCase(); if (inHit(k)) return; if (ti.includes(k)) { score += 2; hitW.push(x); } else if (ab.includes(k)) { score += 1; hitW.push(x); } });
+  const tier = score >= 8 ? 3 : score >= 4 ? 2 : 1;
+  const parts = [['', '관련 낮음', '관련 보통', '관련 높음'][tier]];
+  if (hitT.length) parts.push('검색어 「' + hitT.slice(0, 3).join(', ') + '」');
+  if (hitW.length) parts.push('일치 단어: ' + hitW.slice(0, 5).join(', '));
+  if (!hitT.length && !hitW.length) parts.push('제목·초록에 질문 단어 없음');
+  return { score, tier, rel: parts.join(' · ') };
 }
 function fromOpenAlex(x, side, kind) {
   const loc = x.primary_location || {}, src = loc.source || {}, b = x.biblio || {};
@@ -631,7 +725,7 @@ function fromOpenAlex(x, side, kind) {
     volume: b.volume, issue: b.issue, fpage: b.first_page, lpage: b.last_page,
     doi: x.doi || '', link: x.doi || x.id, cites: x.cited_by_count || 0,
     kw: (x.keywords || []).slice(0, 3).map((k) => k.display_name).join(', '),
-    text: (x.title || '') + ' ' + abstractText(x.abstract_inverted_index)
+    abs: abstractText(x.abstract_inverted_index)
   };
 }
 // 국내 a개, 국외 b개씩 번갈아 놓기 (각 목록은 이미 피인용순)
@@ -660,32 +754,39 @@ async function searchSources({ topic, terms, years, ratio, q, kciOn }) {
     if (!kciRows.length) kciRows = null;
   }
   // 논문은 검색어마다 따로 찾아 합친다 (한 검색어의 인기 논문이 목록을 독차지하지 않도록)
-  const perTerm = (ws, lang, label) => Promise.all(ws.slice(0, 4).map((w) => safe(oaSearch([w], 'language:' + lang + ',type:article,' + date, 5), label)))
+  const perTerm = (ws, lang, label) => Promise.all(ws.slice(0, 4).map((w) => safe(oaSearch([w], 'language:' + lang + ',type:article,' + date, 15), label)))
     .then((ls) => { const m = new Map(); ls.flat().forEach((x) => m.set(x.id, x)); return [...m.values()]; });
   const [domP, intlP, domB, intlB] = await Promise.all([
     a && !kciRows ? perTerm(ko, 'ko', '국내 논문') : [],
     b ? perTerm(en, 'en', '국외 논문') : [],
-    a ? safe(oaSearch(ko, 'language:ko,type:book,' + date, B), '국내 책') : [],
-    b ? safe(oaSearch(en, 'language:en,type:book,' + date, B), '국외 책') : []
+    a ? safe(oaSearch(ko, 'language:ko,type:book,' + date, 10), '국내 책') : [],
+    b ? safe(oaSearch(en, 'language:en,type:book,' + date, 10), '국외 책') : []
   ]);
-  const words = qWords(q + ' ' + topic);
-  const all = ko.concat(en);
+  // 국내: 질문 단어 + 한국어 검색어, 국외: 영어 검색어와 그 낱말 (질문이 한국어라 영어 초록과는 직접 비교 불가)
+  const koWords = qWords(q + ' ' + topic);
+  const enWords = Array.from(new Set(en.flatMap((t) => t.toLowerCase().split(/[^a-z0-9-]+/)).filter((w) => w.length >= 3 && !ENSTOP.has(w))));
   const fin = (w) => {
     const age = Math.max(1, nowY - (w.year || nowY) + 1);
-    const { text, ...rest } = w;
-    return { ...rest, cite: apaCite(w), perYear: Math.round((w.cites / age) * 10) / 10, rel: relation(text || w.title, all, words) };
+    const { abs, ...rest } = w;
+    const r = w.side === 'dom' ? relation(w.title, abs, ko, koWords) : relation(w.title, abs, en, enWords);
+    return { ...rest, cite: apaCite(w), perYear: Math.round((w.cites / age) * 10) / 10, ...r };
   };
-  const dp = (kciRows || domP.map((x) => fromOpenAlex(x, 'dom', 'paper'))).sort((x, y) => y.cites - x.cites).slice(0, P).map(fin);
-  const ip = intlP.map((x) => fromOpenAlex(x, 'intl', 'paper')).sort((x, y) => y.cites - x.cites).slice(0, P).map(fin);
-  const db = domB.map((x) => fromOpenAlex(x, 'dom', 'book')).map(fin);
-  const ib = intlB.map((x) => fromOpenAlex(x, 'intl', 'book')).map(fin);
+  // 1순위 질문과의 관련(높음·보통·낮음), 2순위 피인용
+  const rank = (L, n) => L.map(fin).sort((x, y) => (y.tier - x.tier) || (y.cites - x.cites) || (y.score - x.score)).slice(0, n);
+  const dedupe = (L) => { const m = new Map(); L.forEach((x) => m.set(x.id, x)); return [...m.values()]; };
+  const dp = rank(kciRows || domP.map((x) => fromOpenAlex(x, 'dom', 'paper')), P);
+  const ip = rank(intlP.map((x) => fromOpenAlex(x, 'intl', 'paper')), P);
+  const db = rank(dedupe(domB.map((x) => fromOpenAlex(x, 'dom', 'book'))), B);
+  const ib = rank(dedupe(intlB.map((x) => fromOpenAlex(x, 'intl', 'book'))), B);
+  // 기본 체크: 각 묶음에서 가장 높은 관련도 단계의 자료 (국외는 한국어 질문과 직접 비교가 안 되어 '보통'이 최고일 수 있음)
+  [dp, ip, db, ib].forEach((L) => { const top = Math.max(0, ...L.map((x) => x.tier)); L.forEach((x) => { x.pick = x.tier === top && x.tier >= 2; }); });
   const rows = interleave(dp, ip, a, b).concat(interleave(db, ib, a, b));
   return { rows, notes, fromY, nowY, ko, en, kci: !!kciRows };
 }
 
 // 작업 자동 저장: 아래 항목을 이 브라우저(localStorage)에 저장해, 새로고침하거나 창을 닫았다 열어도 이어서 작업할 수 있게 한다
 const WORK_KEY = 'lds-work-v1';
-const WORK_FIELDS = ['srcRows', 'srcSel', 'srcYears', 'srcRatio', 'screen', 'topic', 'topicText', 'picked', 'mine', 'q', 'who', 'goal', 'sugg', 'script', 'deck', 'nodes', 'sel', 'fbName'];
+const WORK_FIELDS = ['kwBase', 'srcRows', 'srcSel', 'srcYears', 'srcRatio', 'screen', 'topic', 'topicText', 'picked', 'mine', 'q', 'who', 'goal', 'sugg', 'script', 'deck', 'nodes', 'sel', 'fbName'];
 const loadWork = () => {
   try {
     const j = JSON.parse(localStorage.getItem(WORK_KEY) || 'null');
@@ -728,7 +829,7 @@ class Component extends DCLogic {
   }
   constructor(props) {
     super(props);
-    this.state = { screen: 0, topic: 0, topicText: null, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', srcRows: [], srcSel: {}, srcYears: 5, srcRatio: '1:1', srcBusy: false, kciOn: false, oaKey: getOaKey(), fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
+    this.state = { screen: 0, topic: 0, topicText: null, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', kwBase: [], kwNotice: '', kwBusy: false, kwManual: false, kwPaste: '', kwPromptShown: false, srcRows: [], srcSel: {}, srcYears: 5, srcRatio: '1:1', srcBusy: false, kciOn: false, oaKey: getOaKey(), fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
       { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
       { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
       { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
@@ -775,14 +876,10 @@ class Component extends DCLogic {
       ...r,
       tag: (r.side === 'dom' ? '국내 ' : '국외 ') + (r.kind === 'book' ? '책' : '논문'), tagStyle: r.side === 'dom' ? dom : intl,
       idText: r.doi ? r.doi.replace('https://doi.org/', 'DOI ') : 'OpenAlex 보기',
-      on: srcSel[r.id] !== false,
-      toggle: () => this.setState({ srcSel: { ...this.state.srcSel, [r.id]: this.state.srcSel[r.id] === false } })
+      on: srcOn(r, srcSel),
+      toggle: () => this.setState({ srcSel: { ...this.state.srcSel, [r.id]: !srcOn(r, this.state.srcSel) } })
     }));
-    const words = [
-      ['정보 평가', '국외 논문 1'], ['비판적 사고', '국외 논문 1'], ['디지털 시민성', '국내 논문 1'], ['미디어 리터러시', '국내 논문 2'],
-      ['디지털 격차', '국내 논문 1'], ['알고리즘 이해', '국외 논문 2'], ['생성형 AI 활용', '국외 논문 2'], ['개인정보 보호', '국외 책 1'],
-      ['저작권', '국내 논문 2'], ['협업 도구', '국내 책 1']
-    ].concat(this.state.mine);
+    const words = (this.state.kwBase && this.state.kwBase.length ? this.state.kwBase : EXAMPLE_KW).concat(this.state.mine);
     this._words = words;
     const addKw = () => {
       const w = this.state.draft.trim();
@@ -874,7 +971,7 @@ class Component extends DCLogic {
       if (depthOf[sel] >= 1) {
         let a = selNode;
         while (a.parent && a.parent !== 'root') a = nodes.find((n) => n.id === a.parent);
-        const idx = 10 + this.state.mine.length;
+        const idx = (this.state.kwBase && this.state.kwBase.length ? this.state.kwBase : EXAMPLE_KW).length + this.state.mine.length;
         st.mine = [...this.state.mine, [w, '매핑에서 추가 (' + a.label.split(' · ')[0] + ' 아래)']];
         st.picked = { ...this.state.picked, [idx]: true };
       }
@@ -1005,13 +1102,69 @@ class Component extends DCLogic {
       show0: sc === 0, showQ: sc !== 0, go0: go(0), go1: go(1),
       draft: this.state.draft, draftSrc: this.state.draftSrc, onDraft, onDraftSrc, onEnter, addKw,
       show1: sc === 1, show2: sc === 2, show3: sc === 3, show4: sc === 4,
-      go2: go(2), go3: go(3), go4: go(4),
+      go2: () => {
+        const rows = this.selectedSources();
+        if (!rows.length) {
+          this.setState({ screen: 2, kwNotice: '선택한 자료가 없어 예시 키워드를 보여줍니다. ② 단계에서 「자료 찾기」를 누르고 쓸 자료를 체크해 주세요.' });
+        } else {
+          const base = kwFromSources(rows);
+          this.setState({ screen: 2, kwManual: false });
+          if (base.length) this.setKwBase(base, '선택한 자료 ' + rows.length + '건에 붙은 키워드로 기본 후보 ' + base.length + '개를 만들었습니다(자주 나온 순, 앞 ' + Math.min(8, base.length) + '개 확정). 질문에 맞게 다듬은 한국어 후보는 「Claude에게 키워드 받기」를 누르세요.');
+          else this.setState({ kwNotice: '선택한 자료에 키워드 정보가 없습니다. 「Claude에게 키워드 받기」를 눌러 후보를 받으세요.' });
+        }
+        window.scrollTo(0, 0);
+      },
+      go3: go(3), go4: go(4),
+      kwNotice: this.state.kwNotice, kwBusy: this.state.kwBusy, kwManual: this.state.kwManual, kwPaste: this.state.kwPaste, kwPromptShown: this.state.kwPromptShown,
+      kwPromptText: this._kwPrompt || '',
+      onKwPaste: (e) => this.setState({ kwPaste: e.target.value }),
+      showKwPrompt: () => this.setState({ kwPromptShown: !this.state.kwPromptShown }),
+      openClaudeKw: () => window.open(CLAUDE_URL, '_blank', 'noopener'),
+      copyKwPrompt: () => {
+        const text = this._kwPrompt || buildKwPrompt(this.state.q.trim(), this.curTopic(), this.selectedSources()); this._kwPrompt = text;
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+          () => this.setState({ kwNotice: '요청문을 다시 복사했습니다.' }),
+          () => this.setState({ kwPromptShown: true, kwNotice: '자동 복사가 막혔습니다. 아래 요청문을 직접 복사해 주세요.' }));
+      },
+      askKw: () => {
+        const rows = this.selectedSources();
+        if (!rows.length) { this.setState({ kwNotice: '선택한 자료가 없습니다. ② 단계에서 자료를 찾아 체크해 주세요.' }); return; }
+        const q = this.state.q.trim(), topic = this.curTopic();
+        const text = buildKwPrompt(q, topic, rows); this._kwPrompt = text;
+        const manual = (why) => {
+          const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
+          copied.then((ok) => this.setState({ kwBusy: false, kwManual: true, kwPromptShown: !ok,
+            kwNotice: (why ? why + ' ' : '') + (ok ? '요청문을 복사했습니다. claude.ai에 붙여 넣고, 답을 아래 칸에 넣어 주세요.' : '자동 복사가 막혔습니다. 아래 요청문을 직접 복사해 주세요.') }));
+        };
+        const useApi = API_BASE && this.state.server === 'ok' && this.state.claudeOn;
+        if (!useApi) { window.open(CLAUDE_URL, '_blank', 'noopener'); return manual(''); }
+        this.setState({ kwBusy: true, kwNotice: 'Claude가 선택한 자료를 읽고 있습니다…' });
+        postJson('/api/keywords', { prompt: text }).then(
+          (r) => { const base = parseKeywords(JSON.stringify(r), rows); this.setState({ kwBusy: false }); if (base.length) this.setKwBase(base, 'Claude가 선택한 자료 ' + rows.length + '건으로 키워드 후보 ' + base.length + '개를 만들었습니다. 눌러서 확정·해제하세요.'); else manual('자동 답에서 키워드를 찾지 못했습니다.'); },
+          (e) => manual('자동 제안을 받지 못했습니다(' + e.message + ').'));
+      },
+      applyKwPaste: () => {
+        const base = parseKeywords(this.state.kwPaste, this.selectedSources());
+        if (!base.length) { this.setState({ kwNotice: '붙여 넣은 답에서 키워드를 찾지 못했습니다. Claude의 답 전체를 복사했는지 확인해 주세요.' }); return; }
+        this.setKwBase(base, 'Claude의 답으로 키워드 후보 ' + base.length + '개를 채웠습니다. 앞쪽 후보를 확정해 두었으니 눌러서 고르세요.');
+        this.setState({ kwPaste: '', kwManual: false });
+      },
       ...this.serverVals()
     };
   }
+  curTopic() { return (this.state.topicText !== null ? this.state.topicText : (this.sugg().topics[this.state.topic] || '')).trim(); }
+  selectedSources() { return (this.state.srcRows || []).filter((r) => srcOn(r, this.state.srcSel)); }
+  // 키워드 후보 교체: 직접 넣은 키워드(mine)의 확정 상태는 유지
+  setKwBase(base, note, nPick) {
+    const oldLen = (this.state.kwBase && this.state.kwBase.length ? this.state.kwBase : EXAMPLE_KW).length;
+    const picked = {};
+    base.forEach((_, i) => { if (i < (nPick || 8)) picked[i] = true; });
+    this.state.mine.forEach((_, j) => { if (this.state.picked[oldLen + j]) picked[base.length + j] = true; });
+    this.setState({ kwBase: base, picked, kwNotice: note });
+  }
   async runSearch() {
     if (this.state.srcBusy) return;
-    const topic = (this.state.topicText !== null ? this.state.topicText : (this.sugg().topics[this.state.topic] || '')).trim();
+    const topic = this.curTopic();
     const terms = this.sugg().terms;
     if (!topic && !terms.length) { this.setState({ srcNotice: '강의주제를 먼저 적어주세요.' }); return; }
     this.setState({ srcBusy: true, srcNotice: '논문과 책을 찾는 중입니다… (강의주제: ' + (topic || '없음') + ')' });
@@ -1019,7 +1172,7 @@ class Component extends DCLogic {
       const r = await searchSources({ topic, terms, years: this.state.srcYears, ratio: this.state.srcRatio, q: this.state.q, kciOn: this.state.kciOn });
       const nDom = r.rows.filter((x) => x.side === 'dom').length, nIntl = r.rows.length - nDom;
       let msg = r.rows.length
-        ? r.fromY + '년 이후 자료 ' + r.rows.length + '건 (국내 ' + nDom + ', 국외 ' + nIntl + '). 국내·국외를 각각 피인용순으로 정렬해 번갈아 놓았고, 책은 논문 뒤에 둡니다. 국내 검색어: ' + (r.ko.join(', ') || '없음') + ' / 국외 검색어: ' + (r.en.join(', ') || '없음') + '. 국내 논문 출처: ' + (r.kci ? 'KCI' : 'OpenAlex 한국어 논문') + '.'
+        ? r.fromY + '년 이후 자료 ' + r.rows.length + '건 (국내 ' + nDom + ', 국외 ' + nIntl + '). 국내·국외를 각각 질문과의 관련(높음→보통→낮음) 순으로, 같은 관련도 안에서는 피인용순으로 정렬해 번갈아 놓았습니다. 질문에 가장 맞는 자료를 미리 체크했고, 책은 논문 뒤에 둡니다. 국내 검색어: ' + (r.ko.join(', ') || '없음') + ' / 국외 검색어: ' + (r.en.join(', ') || '없음') + '. 국내 논문 출처: ' + (r.kci ? 'KCI' : 'OpenAlex 한국어 논문') + '.'
         : '찾은 자료가 없습니다. 기간을 넓히거나 ① 단계의 검색어를 바꿔 보세요.';
       if (r.notes.length) msg += ' (일부 실패: ' + Array.from(new Set(r.notes)).join(' / ') + ')';
       this.setState({ srcRows: r.rows, srcSel: {}, srcNotice: msg });
