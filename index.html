@@ -161,6 +161,31 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
           </div>
           <button onClick=${v.findSources} disabled=${v.srcBusy} style="height: 44px; padding: 0 20px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: ${v.srcBusy ? '#93A8D8' : '#1D4ED8'}; border: 0; border-radius: 8px">${v.srcBusy ? '찾는 중…' : '자료 찾기'}</button>
         </div>
+        ${v.hasSources ? html`
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <button onClick=${v.askIns} disabled=${v.insBusy} style="height: 40px; padding: 0 16px; font-size: 14px; font-weight: 500; color: #1D4ED8; background: #FFFFFF; border: 1px solid #1D4ED8; border-radius: 8px">${v.insBusy ? '받는 중…' : 'Claude에게 지식·방법·해결책 받기'}</button>
+              <span style="font-size: 13px; color: #5C5C57">지금은 초록 문장을 그대로 보여줍니다(영어 초록은 영어). 체크한 자료를 Claude가 한국어 한 구절로 정리하게 할 수 있습니다.</span>
+            </div>
+            ${v.insNotice ? html`<p role="status" style="margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.6; background: #FFF8EC; border: 1px solid #F0D9B5; border-radius: 8px">${v.insNotice}</p>` : null}
+            ${v.insManual ? html`
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed #1D4ED8; border-radius: 8px; background: #F5F8FF">
+                <div style="font-size: 14px; line-height: 1.7">
+                  <b>반자동 방식</b> (Claude Pro 안에서, 추가 비용 없음)<br />
+                  1. 요청문이 복사되고 claude.ai가 새 탭으로 열렸습니다. 붙여 넣고(Ctrl+V) 보내세요.<br />
+                  2. Claude의 답 전체를 복사해 아래 칸에 붙여 넣고 '표에 채우기'를 누르세요.
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button onClick=${v.copyInsPrompt} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">요청문 다시 복사</button>
+                  <button onClick=${v.openClaudeKw} style="height: 36px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #1D4ED8; color: #1D4ED8; border-radius: 8px">claude.ai 다시 열기</button>
+                </div>
+                <label for="insPaste" style="font-size: 13px; font-weight: 500">답 붙여넣기</label>
+                <textarea id="insPaste" rows="5" value=${v.insPaste} onInput=${v.onInsPaste} placeholder="Claude의 답을 여기에 붙여 넣으세요" style="padding: 8px 10px; font-size: 14px; line-height: 1.5; font-family: inherit; border: 1px solid #CFCFC8; border-radius: 8px"></textarea>
+                <button onClick=${v.applyInsPaste} style="align-self: flex-start; height: 40px; padding: 0 18px; font-size: 15px; font-weight: 500; color: #FFFFFF; background: #1D4ED8; border: 0; border-radius: 8px">표에 채우기</button>
+              </div>
+            ` : null}
+          </div>
+        ` : null}
         <details style="font-size: 14px; color: #5C5C57">
           <summary style="cursor: pointer">검색 설정 (선택)</summary>
           <div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 0 0; line-height: 1.6">
@@ -183,7 +208,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
                 <th style="padding: 12px 16px; font-weight: 500">DOI / ISBN</th>
                 <th style="padding: 12px 16px; font-weight: 500">피인용 (연평균)</th>
                 <th style="padding: 12px 16px; font-weight: 500">질문과의 관련</th>
-                <th style="padding: 12px 16px; font-weight: 500">관련 키워드</th>
+                <th style="padding: 12px 16px; font-weight: 500; min-width: 240px">질문과 관련된 지식·방법·해결책</th>
               </tr>
             </thead>
             <tbody>
@@ -195,7 +220,10 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
                   <td style="padding: 12px 16px; color: #5C5C57; word-break: break-all"><a href=${r.link} target="_blank" rel="noopener">${r.idText}</a></td>
                   <td style="padding: 12px 16px; color: #5C5C57; white-space: nowrap">${r.citeText}</td>
                   <td style="padding: 12px 16px">${r.rel}</td>
-                  <td style="padding: 12px 16px; color: #5C5C57">${r.kw}</td>
+                  <td style="padding: 12px 16px; line-height: 1.5">
+                    ${r.insight && r.insight.length ? r.insight.map((x) => html`<div style="margin-bottom: 4px"><b style=${x.tagStyle}>${x.type}</b> ${x.text}</div>`) : html`<div style="color: #5C5C57">${r.absShort ? '초록에서 질문과 겹치는 문장을 찾지 못함' : '초록 없음'}</div>`}
+                    <div style="font-size: 12px; color: #8A8A84">${r.insightBy === 'claude' ? 'Claude 정리' : '초록 문장 자동 추출'}${r.kw ? ' · 주제어: ' + r.kw : ''}</div>
+                  </td>
                 </tr>
               `) : html`<tr><td colspan="7" style="padding: 20px 16px; color: #5C5C57">${v.srcBusy ? '논문과 책을 찾고 있습니다…' : '「자료 찾기」를 누르면 실제 논문과 책 목록이 여기에 나옵니다.'}</td></tr>`}
             </tbody>
@@ -253,6 +281,7 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
           <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
             ${(v.keywords||[]).map((k) => html`
               <button onClick=${k.pick} aria-pressed=${k.on} style=${k.style}>
+                ${k.type ? html`<span style=${k.typeStyle}>${k.type}</span>` : null}
                 <span style="display: block; font-size: 15px; font-weight: 700">${k.word}</span>
                 <span style="display: block; font-size: 13px; color: #5C5C57; margin-top: 4px">출처: ${k.src}</span>
               </button>
@@ -588,13 +617,42 @@ const EXAMPLE_KW = [
   ['저작권', '예시'], ['협업 도구', '예시']
 ];
 // 자료에 붙은 키워드를 세어 자주 나온 순으로 기본 후보를 만든다
+// 자주 나오는 교육·연구 용어 한글 사전 (무료, 화면 안에서 번역). 없으면 원어 그대로
+const KO_TERMS = {
+  'digital literacy': '디지털 리터러시', 'media literacy': '미디어 리터러시', 'information literacy': '정보 리터러시', 'ai literacy': 'AI 리터러시',
+  'critical thinking': '비판적 사고', 'creative thinking': '창의적 사고', 'creativity': '창의성', 'problem solving': '문제 해결',
+  'misinformation': '허위정보', 'disinformation': '허위조작정보', 'fake news': '가짜 뉴스', 'fact-checking': '사실 확인(팩트체크)', 'lateral reading': '수평적 읽기',
+  'source evaluation': '출처 평가', 'information evaluation': '정보 평가', 'credibility': '신뢰성', 'social media': '소셜 미디어',
+  'generative ai': '생성형 AI', 'artificial intelligence': '인공지능', 'artificial intelligence in education': '교육 분야 인공지능', 'chatgpt': 'ChatGPT', 'large language models': '대규모 언어 모델',
+  'curriculum development': '교육과정 개발', 'curriculum': '교육과정', 'curriculum evaluation': '교육과정 평가', 'instructional design': '수업 설계', 'lesson design': '수업 설계',
+  'project-based learning': '프로젝트 기반 학습', 'problem-based learning': '문제 기반 학습', 'inquiry-based learning': '탐구 기반 학습', 'cooperative learning': '협동학습', 'collaborative learning': '협력학습',
+  'participatory learning': '참여형 학습', 'active learning': '능동적 학습', 'flipped classroom': '거꾸로 교실', 'blended learning': '블렌디드 러닝', 'online learning': '온라인 학습',
+  'self-directed learning': '자기주도학습', 'self-efficacy': '자기효능감', 'academic self-efficacy': '학업적 자기효능감', 'motivation': '동기', 'learning motivation': '학습 동기', 'student engagement': '학습 참여',
+  'formative assessment': '형성평가', 'assessment': '평가', 'feedback': '피드백', 'peer feedback': '동료 피드백', 'scaffolding': '비계 설정(스캐폴딩)', 'metacognition': '메타인지',
+  'creative writing': '창의적 글쓰기', 'poetry': '시', 'poetry writing': '시 쓰기', 'poetry education': '시 교육', 'literature education': '문학 교육', 'reading comprehension': '독해',
+  'writing instruction': '쓰기 지도', 'reader response': '독자 반응', 'aesthetic experience': '미적 경험', 'imagination': '상상력', 'figurative language': '비유적 표현', 'metaphor': '은유',
+  'teacher perceptions': '교사 인식', 'teacher education': '교사 교육', 'pre-service teachers': '예비교사', 'primary school teachers': '초등 교사', 'elementary school students': '초등학생', 'university education': '대학 교육', 'higher education': '고등교육',
+  'scale development': '척도 개발', 'measurement scales': '측정 척도', 'systematic review': '체계적 문헌고찰', 'case study': '사례 연구', 'citizenship education': '시민교육', 'digital citizenship': '디지털 시민성',
+  'social studies curriculum': '사회과 교육과정', 'metaverse': '메타버스', 'digital divide': '디지털 격차', 'privacy': '개인정보 보호', 'copyright': '저작권', 'academic integrity': '학문적 정직성',
+  'plagiarism': '표절', 'citation': '인용', 'digital skills': '디지털 역량', 'digital competence': '디지털 역량', 'digital technology adoption': '디지털 기술 수용', 'technology acceptance': '기술 수용',
+  'learning outcomes': '학습 성과', 'learning objectives': '학습 목표', 'educational technology': '교육공학', 'game-based learning': '게임 기반 학습', 'storytelling': '스토리텔링', 'emotional intelligence': '정서 지능',
+  'social emotional learning': '사회정서학습', 'well-being': '웰빙', 'clinical skills training': '임상 술기 교육', 'clinical case studies': '임상 사례 연구', 'prompt engineering': '프롬프트 엔지니어링', 'cognitive offloading': '인지 부담 떠넘기기'
+};
+const toKo = (k) => { const t = KO_TERMS[String(k).toLowerCase().trim()]; return t ? t + ' (' + k + ')' : k; };
+const KW_METHOD = /learning|pedagog|teaching|training|instruction|writing|workshop|activit|strategy|method|design|학습|교수|지도|활동|전략|수업|설계|쓰기/i;
+const kwType = (w) => { const c = INS_CUES.find(([t, re]) => t === '해결책' && re.test(w)); return c ? '해결책' : KW_METHOD.test(w) ? '방법' : '지식'; };
+// ③ 기본 후보: Claude가 정리한 지식·방법·해결책이 있으면 그것을 먼저, 없으면 자료 주제어를 한글로 바꿔 지식·방법·해결책으로 분류
 function kwFromSources(rows) {
   const m = new Map();
-  rows.forEach((r) => String(r.kw || '').split(',').map((s) => s.trim()).filter(Boolean).forEach((k) => {
-    const key = k.toLowerCase(), e = m.get(key) || { word: k, n: 0, srcs: [] };
-    e.n++; const l = srcLabel(r); if (e.srcs.length < 2 && !e.srcs.includes(l)) e.srcs.push(l); m.set(key, e);
-  }));
-  return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 14).map((e) => [e.word, e.srcs.join(', ')]);
+  const add = (word, type, r, boost) => {
+    const key = word.toLowerCase(), e = m.get(key) || { word, type, n: 0, srcs: [], claude: boost > 1 };
+    e.n += boost; const l = srcLabel(r); if (e.srcs.length < 2 && !e.srcs.includes(l)) e.srcs.push(l); m.set(key, e);
+  };
+  rows.forEach((r) => {
+    if (r.insightBy === 'claude') (r.insight || []).forEach((x) => x.text && x.text.length <= 40 && add(x.text, x.type, r, 3));
+    String(r.kw || '').split(',').map((s) => s.trim()).filter(Boolean).forEach((k) => add(toKo(k), kwType(toKo(k)), r, 1));
+  });
+  return [...m.values()].sort((a, b) => (b.claude - a.claude) || (b.n - a.n)).slice(0, 16).map((e) => [e.word, e.srcs.join(', '), e.type]);
 }
 function buildKwPrompt(q, topic, rows) {
   return [
@@ -606,9 +664,9 @@ function buildKwPrompt(q, topic, rows) {
     '고른 자료:',
     ...rows.map((r, i) => '[' + (i + 1) + '] ' + r.cite + (r.kw ? ' / 자료 키워드: ' + r.kw : '')),
     '',
-    '조건: 키워드 10~12개, 한국어 짧은 명사구, 질문에 답하는 데 쓸모 있는 순서로. 각 키워드에 근거 자료 번호를 붙여 줘.',
+    '조건: 키워드 10~12개, 한국어 짧은 명사구, 질문에 답하는 데 쓸모 있는 순서로. 각 키워드가 지식(개념·이론)·방법(수업 전략·활동)·해결책(효과·제안) 중 무엇인지 type에 쓰고, 근거 자료 번호를 붙여 줘.',
     '설명 없이 아래 JSON 형식 하나로만 답해 줘.',
-    '{"keywords": [{"word": "", "source": "[1]"}]}'
+    '{"keywords": [{"word": "", "type": "방법", "source": "[1]"}]}'
   ].join('\n');
 }
 const kwSrcText = (s, rows) => String(s || '').replace(/\[?(\d+)\]?/g, (all, n) => (rows[n - 1] ? srcLabel(rows[n - 1]) : all)).trim();
@@ -621,7 +679,7 @@ function parseKeywords(text, rows) {
       const j = JSON.parse(m[0]);
       (Array.isArray(j.keywords) ? j.keywords : []).forEach((k) => {
         if (typeof k === 'string') out.push([k.trim(), 'Claude 제안']);
-        else if (k && k.word) out.push([String(k.word).trim(), kwSrcText(k.source || k.sources, rows) || 'Claude 제안']);
+        else if (k && k.word) out.push([String(k.word).trim(), kwSrcText(k.source || k.sources, rows) || 'Claude 제안', ['지식', '방법', '해결책'].includes(k.type) ? k.type : kwType(String(k.word))]);
       });
     } catch (e) {}
   }
@@ -635,6 +693,69 @@ function parseKeywords(text, rows) {
   }
   const seen = new Set();
   return out.filter(([w]) => w && !seen.has(w) && seen.add(w)).slice(0, 16);
+}
+
+// ---- ② 지식·방법·해결책: 초록에서 질문과 겹치는 문장을 골라 분류 (무료, 규칙 기반) ----
+const INS_CUES = [
+  ['해결책', /효과|향상|개선|증진|해결|시사점|제안|도움|긍정적|effective|improv|enhanc|increas|reduc|suggest|recommend|implication|solution|benefit|help/i],
+  ['방법', /방법|전략|활동|프로그램|모형|모델|설계|적용|수업|교수|기법|절차|단계|method|strateg|approach|intervention|program|model|design|activit|technique|practice|instruction|curriculum/i],
+  ['지식', /개념|이론|정의|요인|특성|구성|원리|이해|의미|관계|영향|theory|concept|defin|factor|characteristic|principle|component|relationship|understand/i]
+];
+const shorten = (s, keys) => {
+  s = s.replace(/\s+/g, ' ').trim();
+  if (s.length <= 110) return s;
+  const low = s.toLowerCase(), k = keys.find((x) => low.includes(x.toLowerCase()));
+  const at = k ? low.indexOf(k.toLowerCase()) : 0, st = Math.max(0, at - 45);
+  return (st ? '…' : '') + s.slice(st, st + 105).trim() + '…';
+};
+function insights(abs, terms, words) {
+  const keys = terms.concat(words).filter(Boolean);
+  const sents = String(abs || '').replace(/\s+/g, ' ').split(/(?<=[.!?。])\s+/).map((s) => s.trim()).filter((s) => s.length >= 15);
+  const scored = sents.map((s, i) => {
+    const low = s.toLowerCase();
+    const hit = keys.filter((k) => low.includes(k.toLowerCase())).length;
+    return { s, i, hit };
+  });
+  // 질문과 겹치는 문장이 하나도 없으면 관련 없는 초록으로 본다. 있으면 겹치는 문장을 먼저, 없는 문장도 단서어가 있으면 후보
+  if (!scored.some((x) => x.hit > 0)) return [];
+  const out = [], used = new Set();
+  INS_CUES.forEach(([type, re]) => {
+    const c = scored.filter((x) => !used.has(x.i) && re.test(x.s)).sort((a, b) => b.hit - a.hit || (type === '해결책' ? b.i - a.i : a.i - b.i))[0];
+    if (c) { used.add(c.i); out.push({ type, text: shorten(c.s, keys) }); }
+  });
+  if (!out.length && scored.length) { const c = scored.sort((a, b) => b.hit - a.hit)[0]; out.push({ type: '지식', text: shorten(c.s, keys) }); }
+  return out;
+}
+const INS_ORDER = { '지식': 0, '방법': 1, '해결책': 2 };
+function buildInsPrompt(q, topic, rows) {
+  return [
+    '나는 교사이고 강의를 설계하고 있어. 아래 질문에 답하는 강의를 위해, 고른 자료 각각에서 질문과 밀접한 내용을 뽑아 줘.',
+    '',
+    '- 핵심 질문이나 배경: ' + q,
+    '- 강의주제: ' + (topic || '(미입력)'),
+    '',
+    '자료:',
+    ...rows.map((r, i) => '[' + (i + 1) + '] ' + r.cite + (r.absShort ? '\n    초록: ' + r.absShort : '')),
+    '',
+    '각 자료마다 질문과 관련된 지식(개념·이론), 방법(수업 전략·활동), 해결책(효과·제안)을 각각 한국어 한 구절(25자 이내)로 써 줘. 자료에 없으면 빈 문자열로 둬. 초록이 없으면 제목과 서지로 짐작하지 말고 빈 문자열로 둬.',
+    '설명 없이 아래 JSON 형식 하나로만 답해 줘.',
+    '{"items": [{"n": 1, "지식": "", "방법": "", "해결책": ""}]}'
+  ].join('\n');
+}
+function parseInsights(text) {
+  const m = String(text || '').match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]);
+    const items = Array.isArray(j.items) ? j.items : [];
+    const map = {};
+    items.forEach((it) => {
+      const n = Number(it.n);
+      if (!n) return;
+      map[n] = ['지식', '방법', '해결책'].map((t) => ({ type: t, text: String(it[t] || it[{ '지식': 'knowledge', '방법': 'method', '해결책': 'solution' }[t]] || '').trim() })).filter((x) => x.text);
+    });
+    return Object.keys(map).length ? map : null;
+  } catch (e) { return null; }
 }
 
 // ---- 이론 자료 실제 검색 ----
@@ -804,7 +925,9 @@ async function searchSources({ topic, terms, years, ratio, q, kciOn, booksOn }) 
     const age = Math.max(1, nowY - (w.year || nowY) + 1);
     const { abs, ...rest } = w;
     const r = w.side === 'dom' ? relation(w.title, abs, ko, koWords) : relation(w.title, abs, en, enWords);
-    return { ...rest, cite: apaCite(w), perYear: w.cites == null ? null : Math.round((w.cites / age) * 10) / 10, ...r };
+    const ins = w.side === 'dom' ? insights(abs, ko, koWords) : insights(abs, en, enWords);
+    return { ...rest, cite: apaCite(w), perYear: w.cites == null ? null : Math.round((w.cites / age) * 10) / 10, ...r,
+      insight: ins.sort((x, y) => INS_ORDER[x.type] - INS_ORDER[y.type]), insightBy: 'auto', absShort: String(abs || '').replace(/\s+/g, ' ').slice(0, 700) };
   };
   // 1순위 질문과의 관련(높음·보통·낮음), 2순위 피인용
   const c = (x) => (x.cites == null ? -1 : x.cites);
@@ -866,7 +989,7 @@ class Component extends DCLogic {
   }
   constructor(props) {
     super(props);
-    this.state = { screen: 0, topic: 0, topicText: null, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', kwBase: [], kwNotice: '', kwBusy: false, kwManual: false, kwPaste: '', kwPromptShown: false, srcRows: [], srcSel: {}, srcYears: 5, srcRatio: '1:1', srcBusy: false, kciOn: false, oaKey: getOaKey(), fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
+    this.state = { screen: 0, topic: 0, topicText: null, picked: { 0: true, 1: true, 2: true, 3: true, 5: true, 6: true, 7: true }, mine: [], draft: '', draftSrc: '', cs: 1, refine: false, notice: '', script: '', showScript: false, scriptNotice: '', q: '학생들이 SNS 정보를 그대로 믿는다. 어떻게 하면 스스로 판단하게 할 수 있을까? 수행평가 보고서에 출처 없는 SNS 글을 그대로 인용하는 경우가 많고, 생성형 AI 답변도 확인 없이 쓴다.', who: '중학교 2학년', goal: '출처를 확인하고 교차 검증한 뒤 인용한다', sugg: null, suggBusy: false, suggNotice: '', manual: false, paste: '', promptShown: false, srcNotice: '', insNotice: '', insBusy: false, insManual: false, insPaste: '', kwBase: [], kwNotice: '', kwBusy: false, kwManual: false, kwPaste: '', kwPromptShown: false, srcRows: [], srcSel: {}, srcYears: 5, srcRatio: '1:1', srcBusy: false, kciOn: false, oaKey: getOaKey(), fbOpen: false, fbName: '', fbText: '', fbNotice: '', server: 'checking', mapNotice: '', deck: [
       { tag: '표지', heading: '디지털 리터러시 교육', bodyText: '핵심 질문: SNS 정보를 스스로 판단하려면?\n대상: 중학교 2학년', img: '', info: false, better: 'SNS 정보, 믿기 전에 확인하기' },
       { tag: '소주제 1 · 정보를 판단하는 힘', heading: '믿을 만한 정보는 어떻게 가려낼까?', bodyText: '출처와 작성자 확인하기\n다른 자료와 교차 확인하기\n작성 의도 생각하기', img: '', info: false, better: '믿기 전에 던질 세 가지 질문' },
       { tag: '소주제 2 · 알고리즘과 AI 이해', heading: '내가 보는 정보는 누가 고를까?', bodyText: '추천 알고리즘의 원리\nAI 답변의 한계 알기\nAI 답변 사실 확인하기', img: '', info: false, better: '알고리즘과 AI, 내 정보를 고르는 손' },
@@ -913,6 +1036,7 @@ class Component extends DCLogic {
       ...r,
       tag: (r.side === 'dom' ? '국내 ' : '국외 ') + (r.kind === 'book' ? '책' : '논문'), tagStyle: r.side === 'dom' ? dom : intl,
       idText: r.doi ? r.doi.replace('https://doi.org/', 'DOI ') : r.isbn ? 'ISBN ' + r.isbn : (r.db + ' 보기'),
+      insight: (r.insight || []).map((x) => ({ ...x, tagStyle: 'font-size: 12px; margin-right: 4px; color: ' + ({ '지식': '#6B4FBB', '방법': '#1D4ED8', '해결책': '#0F7B4B' }[x.type] || '#5C5C57') })),
       citeText: r.cites == null ? '피인용 정보 없음 · ' + r.db : r.cites + ' (' + r.perYear + '/년) · ' + r.db,
       on: srcOn(r, srcSel),
       toggle: () => this.setState({ srcSel: { ...this.state.srcSel, [r.id]: !srcOn(r, this.state.srcSel) } })
@@ -930,10 +1054,10 @@ class Component extends DCLogic {
     const onDraftSrc = (e) => this.setState({ draftSrc: e.target.value });
     const onEnter = (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) addKw(); };
     const picked = this.state.picked;
-    const keywords = words.map(([word, src], i) => {
+    const keywords = words.map(([word, src, type], i) => {
       const on = !!picked[i];
       return {
-        word, src, on: on ? 'true' : 'false',
+        word, src, type, typeStyle: 'display: inline-block; font-size: 12px; font-weight: 500; margin-bottom: 2px; color: ' + ({ '지식': '#6B4FBB', '방법': '#1D4ED8', '해결책': '#0F7B4B' }[type] || '#5C5C57'), on: on ? 'true' : 'false',
         pick: () => this.setState({ picked: { ...this.state.picked, [i]: !this.state.picked[i] } }),
         style: 'text-align: left; min-height: 64px; padding: 12px 16px; border-radius: 10px; color: #1A1A1A; ' + (on ? 'background: #E6EEFC; border: 2px solid #1D4ED8' : 'background: #FFFFFF; border: 2px dashed #CFCFC8')
       };
@@ -1153,6 +1277,32 @@ class Component extends DCLogic {
         window.scrollTo(0, 0);
       },
       go3: go(3), go4: go(4),
+      hasSources: (this.state.srcRows || []).length > 0,
+      insNotice: this.state.insNotice, insBusy: this.state.insBusy, insManual: this.state.insManual, insPaste: this.state.insPaste,
+      onInsPaste: (e) => this.setState({ insPaste: e.target.value }),
+      copyInsPrompt: () => {
+        const text = this._insPrompt || buildInsPrompt(this.state.q.trim(), this.curTopic(), this.selectedSources()); this._insPrompt = text;
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+          () => this.setState({ insNotice: '요청문을 다시 복사했습니다.' }),
+          () => this.setState({ insNotice: '자동 복사가 막혔습니다. 브라우저의 클립보드 권한을 확인해 주세요.' }));
+      },
+      askIns: () => {
+        const rows = this.selectedSources();
+        if (!rows.length) { this.setState({ insNotice: '체크한 자료가 없습니다. 표에서 정리할 자료를 체크해 주세요.' }); return; }
+        const text = buildInsPrompt(this.state.q.trim(), this.curTopic(), rows); this._insPrompt = text; this._insIds = rows.map((r) => r.id);
+        const manual = (why) => {
+          const copied = navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
+          copied.then((ok) => this.setState({ insBusy: false, insManual: true,
+            insNotice: (why ? why + ' ' : '') + '체크한 자료 ' + rows.length + '건으로 요청문을 만들었습니다. ' + (ok ? '복사했으니 claude.ai에 붙여 넣어 주세요.' : '자동 복사가 막혔습니다. 「요청문 다시 복사」를 눌러 주세요.') }));
+        };
+        const useApi = API_BASE && this.state.server === 'ok' && this.state.claudeOn;
+        if (!useApi) { window.open(CLAUDE_URL, '_blank', 'noopener'); return manual(''); }
+        this.setState({ insBusy: true, insNotice: 'Claude가 체크한 자료를 읽고 있습니다…' });
+        postJson('/api/insights', { prompt: text }).then(
+          (r) => { this.setState({ insBusy: false }); if (!this.applyIns(JSON.stringify(r))) manual('자동 답을 읽지 못했습니다.'); },
+          (e) => manual('자동 정리를 받지 못했습니다(' + e.message + ').'));
+      },
+      applyInsPaste: () => { if (this.applyIns(this.state.insPaste)) this.setState({ insPaste: '', insManual: false }); },
       kwNotice: this.state.kwNotice, kwBusy: this.state.kwBusy, kwManual: this.state.kwManual, kwPaste: this.state.kwPaste, kwPromptShown: this.state.kwPromptShown,
       kwPromptText: this._kwPrompt || '',
       onKwPaste: (e) => this.setState({ kwPaste: e.target.value }),
@@ -1189,6 +1339,15 @@ class Component extends DCLogic {
       },
       ...this.serverVals()
     };
+  }
+  applyIns(text) {
+    const map = parseInsights(text);
+    if (!map) { this.setState({ insNotice: '답에서 정리 결과를 찾지 못했습니다. Claude의 답 전체를 복사했는지 확인해 주세요.' }); return false; }
+    const ids = this._insIds || this.selectedSources().map((r) => r.id);
+    let n = 0;
+    const rows = (this.state.srcRows || []).map((r) => { const i = ids.indexOf(r.id); if (i < 0 || !map[i + 1]) return r; n++; return { ...r, insight: map[i + 1], insightBy: 'claude' }; });
+    this.setState({ srcRows: rows, insNotice: '자료 ' + n + '건의 지식·방법·해결책을 Claude 정리로 바꿨습니다.' });
+    return true;
   }
   curTopic() { return (this.state.topicText !== null ? this.state.topicText : (this.sugg().topics[this.state.topic] || '')).trim(); }
   selectedSources() { return (this.state.srcRows || []).filter((r) => srcOn(r, this.state.srcSel)); }
