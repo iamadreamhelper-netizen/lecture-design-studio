@@ -90,6 +90,21 @@ async function kciSearch(q, fromY) {
   }
   return [...out.values()];
 }
+// ③ 키워드 후보: 화면이 만든 요청문(선택한 자료 목록 포함)을 그대로 Claude에 보낸다
+const KW_SCHEMA = { type: 'object', additionalProperties: false, required: ['keywords'], properties: { keywords: { type: 'array', items: {
+  type: 'object', additionalProperties: false, required: ['word', 'source'], properties: { word: { type: 'string' }, source: { type: 'string' } } } } } };
+async function suggestKeywords(prompt) {
+  const msg = await claude.beta.messages.create({
+    model: CLAUDE_MODEL, max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: KW_SCHEMA } },
+    system: '당신은 교사의 강의 설계를 돕는 교육학 연구자입니다. 교사가 고른 논문·책 목록에서 질문에 답하는 강의 핵심 키워드를 한국어 짧은 명사구로 뽑고, 근거 자료 번호를 [번호] 형식으로 붙입니다.',
+    messages: [{ role: 'user', content: prompt }],
+  });
+  if (msg.stop_reason === 'refusal') throw Object.assign(new Error('Claude가 이 요청에 답하지 않았습니다.'), { code: 502 });
+  const out = JSON.parse(msg.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  return { keywords: (out.keywords || []).slice(0, 16).map((k) => ({ word: clip(k.word, 60), source: clip(k.source, 60) })) };
+}
 const MAX_BODY = 20 * 1024 * 1024;
 const KINDS = ['script', 'deck', 'map', 'keywords'];
 const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/README.md': 'README.md', '/vendor/htm-preact.js': 'vendor/htm-preact.js' };
@@ -173,6 +188,13 @@ async function handle(req, res) {
     if (!q) return send(res, 400, { error: '핵심 질문이나 배경을 먼저 적어주세요.' });
     try { return send(res, 200, await suggestTopics(q, clip(b.who, 200), clip(b.goal, 500))); }
     catch (e) { console.error('suggest:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
+  }
+  if (p === '/api/keywords' && req.method === 'POST') {
+    if (!claude) return send(res, 503, { error: '서버에 ANTHROPIC_API_KEY 가 없어 Claude 제안을 쓸 수 없습니다.' });
+    const prompt = clip((await readJson(req)).prompt, 20000).trim();
+    if (!prompt) return send(res, 400, { error: '요청문이 비어 있습니다.' });
+    try { return send(res, 200, await suggestKeywords(prompt)); }
+    catch (e) { console.error('keywords:', e.message); return send(res, 502, { error: 'Claude 호출 실패: ' + (e.status === 401 ? 'API 키가 맞지 않습니다.' : e.message) }); }
   }
   if (p === '/api/kci' && req.method === 'GET') {
     if (!KCI_KEY) return send(res, 503, { error: '서버에 KCI_API_KEY 가 없습니다.' });
