@@ -9,6 +9,8 @@
 4. **매핑**: 방사형 마인드맵, 하위 노드 추가(키워드 목록에 자동 반영), Ctrl+휠 확대·축소, Shift+끌기 이동
 5. **PT 제작**: 슬라이드 편집, 이미지 추가, 인포그래픽, 문장 다듬기, PDF(인쇄)
 
+작업 내용(질문, 키워드, 매핑, 슬라이드, 원고)은 브라우저에 자동 저장되어 새로고침해도 남습니다. 상단 **새로 시작**을 누르면 지우고 예시로 돌아갑니다. (같은 브라우저에서만 이어집니다. 슬라이드 이미지가 커서 저장 공간을 넘으면 이미지만 빼고 저장합니다.)
+
 ## 실행
 ### 화면만 보기 (GitHub Pages)
 빌드 과정이 없습니다. Pages에서 `index.html`이 그대로 열립니다. 이때는 저장 서버가 없어 상단에 "서버 미연결"이 뜨고, 의견·자료 저장은 동작하지 않습니다.
@@ -36,15 +38,15 @@ npm start          # 또는 node server/server.js
 | `CLAUDE_MODEL` | claude-opus-5-5 | 주제 제안에 쓸 모델 |
 
 ### 인터넷에 올리기 (Render 무료)
-무료 서버는 재시작하면 디스크가 지워지므로, 인터넷 서버는 저장 내용을 **이 저장소의 `data/` 폴더에 커밋**합니다 (`STORAGE=github`).
+무료 서버는 재시작하면 디스크가 지워지므로, 인터넷 서버는 저장 내용을 **별도 비공개 저장소(`lecture-design-studio-data`)의 `data/` 폴더에 커밋**합니다 (`STORAGE=github`). 이 저장소는 공개라서, 의견·원고에 담긴 이름이나 학생 이야기가 드러나지 않도록 저장소를 나눴습니다.
 
-1. GitHub에서 [Fine-grained token](https://github.com/settings/personal-access-tokens/new)을 만듭니다. Repository access는 이 저장소 하나, 권한은 **Contents: Read and write**만 줍니다.
+1. GitHub에서 **비공개(Private)** 저장소를 하나 만들고(예: `lecture-design-studio-data`, README 포함), [Fine-grained token](https://github.com/settings/personal-access-tokens/new)을 만듭니다. Repository access는 그 데이터 저장소 하나, 권한은 **Contents: Read and write**만 줍니다. `render.yaml`의 `GITHUB_REPO`를 그 저장소로 맞춥니다.
 2. [Render 블루프린트 배포](https://render.com/deploy?repo=https://github.com/iamadreamhelper-netizen/lecture-design-studio)를 열고 GitHub 계정을 연결합니다. 저장소의 `render.yaml`이 설정을 채웁니다.
 3. 입력 칸을 채웁니다. `GITHUB_TOKEN`: 1번 토큰, `ACCESS_CODE`: 접근 코드 (8자 이상 권장), `ANTHROPIC_API_KEY`: [Claude Console](https://platform.claude.com/settings/keys)에서 만든 API 키 (비워 두면 주제 제안은 예시로 동작).
 4. 배포가 끝나면 `https://<서비스이름>.onrender.com` 에서 화면과 저장이 함께 동작합니다. 처음 저장할 때 접근 코드를 물어봅니다.
 5. GitHub Pages 화면에서 쓰려면 `https://iamadreamhelper-netizen.github.io/lecture-design-studio/?api=https://<서비스이름>.onrender.com` 으로 한 번 엽니다.
 
-참고: Render 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분 가까이 걸릴 수 있습니다. 서버가 저장소에 직접 커밋하므로, 내 컴퓨터에서 작업할 때는 먼저 `git pull` 하세요.
+참고: Render 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분 가까이 걸릴 수 있습니다. `render.yaml`의 `buildFilter`가 `data/**` 변경을 배포 대상에서 빼므로, 저장할 때마다 서버가 다시 배포되지 않습니다.
 
 ### 서버 API
 | 요청 | 내용 |

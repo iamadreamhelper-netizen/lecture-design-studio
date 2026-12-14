@@ -7,11 +7,16 @@ services:
     buildCommand: npm install
     startCommand: node server/server.js
     healthCheckPath: /api/health
+    # 저장 데이터(data/)가 바뀌어도 서버를 다시 배포하지 않는다
+    buildFilter:
+      ignoredPaths:
+        - data/**
     envVars:
       - key: STORAGE
         value: github
+      # 저장 내용은 공개 저장소가 아닌 별도 비공개 저장소에 커밋한다
       - key: GITHUB_REPO
-        value: iamadreamhelper-netizen/lecture-design-studio
+        value: iamadreamhelper-netizen/lecture-design-studio-data
       - key: GITHUB_BRANCH
         value: main
       - key: GITHUB_TOKEN

@@ -31,6 +31,8 @@ const view = (v) => html`<div style="min-height: 900px; font-family: 'Noto Sans 
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
       <span title=${v.serverTitle} style=${v.serverPill}>${v.serverLabel}</span>
       <button onClick=${v.toggleFb} style="height: 40px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 999px">의견 보내기</button>
+      <button onClick=${v.resetWork} title="지금까지 작업한 내용을 지우고 예시로 처음부터 시작합니다" style="height: 40px; padding: 0 14px; font-size: 14px; background: #FFFFFF; border: 1px solid #CFCFC8; border-radius: 999px">새로 시작</button>
+      <span role="status" title="작업 내용은 이 브라우저에 자동으로 저장되어, 새로고침하거나 창을 닫았다 열어도 남아 있습니다" style="font-size: 12px; color: #5C5C57">${v.saveLabel}</span>
     </div>
     <nav aria-label="설계 단계" style="display: flex; flex-wrap: wrap; gap: 8px">
       ${(v.steps||[]).map((s) => html`
@@ -535,12 +537,48 @@ function parseSuggestion(text) {
   return out.topics.length || out.theories.length || out.terms.length ? { topics: out.topics.slice(0, 5), theories: out.theories.slice(0, 5), terms: out.terms.slice(0, 5) } : null;
 }
 const CLAUDE_URL = 'https://claude.ai/new';
+// 작업 자동 저장: 아래 항목을 이 브라우저(localStorage)에 저장해, 새로고침하거나 창을 닫았다 열어도 이어서 작업할 수 있게 한다
+const WORK_KEY = 'lds-work-v1';
+const WORK_FIELDS = ['screen', 'topic', 'topicText', 'picked', 'mine', 'q', 'who', 'goal', 'sugg', 'script', 'deck', 'nodes', 'sel', 'fbName'];
+const loadWork = () => {
+  try {
+    const j = JSON.parse(localStorage.getItem(WORK_KEY) || 'null');
+    const s = j && j.v === 1 && j.state;
+    if (!s || typeof s !== 'object') return null;
+    // 깨진 값이 있으면 그 항목만 예시값으로 둔다
+    if (!Array.isArray(s.deck) || !s.deck.length) delete s.deck;
+    if (!Array.isArray(s.nodes) || !s.nodes.some((n) => n && n.id === 'root')) { delete s.nodes; delete s.sel; }
+    if (s.nodes && !s.nodes.some((n) => n.id === s.sel)) s.sel = 'root';
+    if (!Array.isArray(s.mine)) delete s.mine;
+    if (!(s.screen >= 0 && s.screen <= 4)) delete s.screen;
+    return s;
+  } catch (e) { return null; }
+};
+const SAVE_LABELS = { saved: '자동 저장됨', restored: '이전 작업을 불러왔습니다', noimg: '자동 저장됨 (이미지는 용량이 커서 제외)', fail: '자동 저장 실패 (브라우저 저장 공간 부족)' };
 const SCREEN_NAMES = ['① 질문·배경', '② 주제·자료', '③ 키워드', '④ 매핑', '⑤ PT 제작'];
 
 class Component extends DCLogic {
   componentDidMount() {
+    // 창을 닫거나 새로고침할 때 아직 저장 대기 중인 변경을 바로 저장
+    window.addEventListener('pagehide', () => { if (this._saveT) { clearTimeout(this._saveT); this._saveT = null; this.saveWork(); } });
     if (!API_BASE) { this.setState({ server: 'none' }); return; }
     api('/api/health').then((j) => this.setState({ server: 'ok', claudeOn: !!j.claude }), () => this.setState({ server: 'down' }));
+  }
+  componentDidUpdate(pp, ps) {
+    if (!WORK_FIELDS.some((k) => ps[k] !== this.state[k])) return;
+    clearTimeout(this._saveT);
+    this._saveT = setTimeout(() => { this._saveT = null; this.saveWork(); }, 400);
+  }
+  saveWork() {
+    const state = {};
+    WORK_FIELDS.forEach((k) => { state[k] = this.state[k]; });
+    const put = (s) => localStorage.setItem(WORK_KEY, JSON.stringify({ v: 1, savedAt: new Date().toISOString(), state: s }));
+    let status = 'saved';
+    try { put(state); } catch (e) {
+      // 슬라이드 이미지가 커서 저장 공간(약 5MB)을 넘으면 이미지만 빼고 저장
+      try { put({ ...state, deck: state.deck.map((d) => ({ ...d, img: '' })) }); status = 'noimg'; } catch (e2) { status = 'fail'; }
+    }
+    if (status !== this.state.saveStatus) this.setState({ saveStatus: status });
   }
   constructor(props) {
     super(props);
@@ -564,6 +602,16 @@ class Component extends DCLogic {
       { id: 'k7', label: '개인정보 보호', parent: 'g3' },
       { id: 'c1', label: '출처 확인', parent: 'k1' }
     ] };
+    const saved = loadWork();
+    if (saved) {
+      WORK_FIELDS.forEach((k) => {
+        if (!(k in saved)) return;
+        const d = this.state[k], s = saved[k];
+        // 예시값과 같은 종류의 값만 불러온다 (topicText·sugg는 비어 있을 수 있음)
+        if ((d === null || s === null) ? (k === 'topicText' || k === 'sugg') : typeof s === typeof d) this.state[k] = s;
+      });
+      this.state.saveStatus = 'restored';
+    }
   }
   renderVals() {
     const sc = this.state.screen;
@@ -850,6 +898,13 @@ class Component extends DCLogic {
       saveDeckServer: () => postJson('/api/materials', { kind: 'deck', title: (this.state.deck[0] || {}).heading || 'PT', content: { slides: this.state.deck } })
         .then((r) => this.setState({ notice: 'PT 슬라이드를 서버 data 폴더에 저장했습니다. (' + r.id + ')' }), fail('notice')),
       mapNotice: this.state.mapNotice,
+      saveLabel: SAVE_LABELS[this.state.saveStatus] || '자동 저장 켜짐',
+      resetWork: () => {
+        if (!window.confirm('지금까지 작업한 내용을 모두 지우고 예시 화면으로 처음부터 시작할까요?')) return;
+        clearTimeout(this._saveT); this._saveT = null;
+        try { localStorage.removeItem(WORK_KEY); } catch (e) {}
+        location.reload();
+      },
       q: this.state.q, who: this.state.who, goal: this.state.goal,
       onQ: (e) => this.setState({ q: e.target.value }), onWho: (e) => this.setState({ who: e.target.value }), onGoal: (e) => this.setState({ goal: e.target.value }),
       qShort: (() => { const t = this.state.q.trim() || '(질문을 적어주세요)'; return t.length > 90 ? t.slice(0, 90) + '…' : t; })(),
